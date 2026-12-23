@@ -2,7 +2,8 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -18,28 +19,30 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Prepare web assets
         run: |
           mkdir -p www
           cp index.html style.css app.js manifest.json sw.js logo.png www/
 
-      - name: Initialize Capacitor and build Debug APK
+      - name: Setup Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Ramazon 2027" "uz.ramazon2027.app" --web-dir www
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Ramazon 2027" "uz.azimbek.ramazon" --web-dir=www
           npx cap add android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          npx cap sync android
 
-      - name: Upload Ramazon-2027.apk
+      - name: Build Debug APK
+        run: |
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Ramazon-2027-APK
