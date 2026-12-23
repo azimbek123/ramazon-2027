@@ -1,0 +1,20 @@
+{
+  "name": "Ramazon 2027 — Saharlik va Namoz Taqvim",
+  "short_name": "Ramazon 2027",
+  "description": "Ramazon 2027 (1448 hijriy) uchun O'zbekiston shaharlari bo'yicha saharlik, iftorlik, namoz vaqtlari, aqlli budilnik, qibla, tasbeh va kundalik.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#031510",
+  "theme_color": "#062c22",
+  "lang": "uz",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1011 @@
+'use strict';
+
+// ============================================================
+// 1. EXACT 2027 TASHKENT RAMADAN SCHEDULE (1448 AH)
+// ============================================================
+const RAMADAN_SCHEDULE = [
+  { day: null, label: 'Tayyorgarlik', date: '2027-02-06', weekday: 'Shanba', suhoor: '05:59', iftar: '17:50' },
+  { day: null, label: 'Tayyorgarlik', date: '2027-02-07', weekday: 'Yaksh', suhoor: '05:58', iftar: '17:51' },
+  { day: 1, label: '1-kun', date: '2027-02-08', weekday: 'Dush', suhoor: '05:57', iftar: '17:53' },
+  { day: 2, label: '2-kun', date: '2027-02-09', weekday: 'Sesh', suhoor: '05:56', iftar: '17:54' },
+  { day: 3, label: '3-kun', date: '2027-02-10', weekday: 'Chor', suhoor: '05:55', iftar: '17:55' },
+  { day: 4, label: '4-kun', date: '2027-02-11', weekday: 'Paysh', suhoor: '05:54', iftar: '17:56' },
+  { day: 5, label: '5-kun', date: '2027-02-12', weekday: 'Juma', suhoor: '05:53', iftar: '17:57' },
+  { day: 6, label: '6-kun', date: '2027-02-13', weekday: 'Shanba', suhoor: '05:52', iftar: '17:59' },
+  { day: 7, label: '7-kun', date: '2027-02-14', weekday: 'Yaksh', suhoor: '05:51', iftar: '18:00' },
+  { day: 8, label: '8-kun', date: '2027-02-15', weekday: 'Dush', suhoor: '05:50', iftar: '18:01' },
+  { day: 9, label: '9-kun', date: '2027-02-16', weekday: 'Sesh', suhoor: '05:49', iftar: '18:02' },
+  { day: 10, label: '10-kun', date: '2027-02-17', weekday: 'Chor', suhoor: '05:48', iftar: '18:03' },
+  { day: 11, label: '11-kun', date: '2027-02-18', weekday: 'Paysh', suhoor: '05:46', iftar: '18:04' },
+  { day: 12, label: '12-kun', date: '2027-02-19', weekday: 'Juma', suhoor: '05:45', iftar: '18:06' },
+  { day: 13, label: '13-kun', date: '2027-02-20', weekday: 'Shanba', suhoor: '05:44', iftar: '18:07' },
+  { day: 14, label: '14-kun', date: '2027-02-21', weekday: 'Yaksh', suhoor: '05:43', iftar: '18:08' },
+  { day: 15, label: '15-kun', date: '2027-02-22', weekday: 'Dush', suhoor: '05:41', iftar: '18:09' },
+  { day: 16, label: '16-kun', date: '2027-02-23', weekday: 'Sesh', suhoor: '05:40', iftar: '18:10' },
+  { day: 17, label: '17-kun', date: '2027-02-24', weekday: 'Chor', suhoor: '05:39', iftar: '18:11' },
+  { day: 18, label: '18-kun', date: '2027-02-25', weekday: 'Paysh', suhoor: '05:37', iftar: '18:13' },
+  { day: 19, label: '19-kun', date: '2027-02-26', weekday: 'Juma', suhoor: '05:36', iftar: '18:14' },
+  { day: 20, label: '20-kun', date: '2027-02-27', weekday: 'Shanba', suhoor: '05:35', iftar: '18:15' },
+  { day: 21, label: '21-kun', date: '2027-02-28', weekday: 'Yaksh', suhoor: '05:33', iftar: '18:16' },
+  { day: 22, label: '22-kun', date: '2027-03-01', weekday: 'Dush', suhoor: '05:32', iftar: '18:17' },
+  { day: 23, label: '23-kun', date: '2027-03-02', weekday: 'Sesh', suhoor: '05:30', iftar: '18:18' },
+  { day: 24, label: '24-kun', date: '2027-03-03', weekday: 'Chor', suhoor: '05:29', iftar: '18:19' },
+  { day: 25, label: '25-kun', date: '2027-03-04', weekday: 'Paysh', suhoor: '05:27', iftar: '18:20' },
+  { day: 26, label: '26-kun', date: '2027-03-05', weekday: 'Juma', suhoor: '05:26', iftar: '18:21' },
+  { day: 27, label: '27-kun', date: '2027-03-06', weekday: 'Shanba', suhoor: '05:24', iftar: '18:23' },
+  { day: 28, label: '28-kun', date: '2027-03-07', weekday: 'Yaksh', suhoor: '05:23', iftar: '18:24' },
+  { day: 29, label: '29-kun', date: '2027-03-08', weekday: 'Dush', suhoor: '05:21', iftar: '18:25' }
+];
+
+// ============================================================
+// 2. CITIES & MINUTE OFFSETS
+// ============================================================
+const CITIES = [
+  { name: 'Toshkent', offset: 0, lat: 41.2995, lon: 69.2401 },
+  { name: 'Samarqand', offset: 9, lat: 39.6542, lon: 66.9597 },
+  { name: 'Buxoro', offset: 21, lat: 39.7747, lon: 64.4286 },
+  { name: 'Jizzax', offset: 6, lat: 40.1158, lon: 67.8422 },
+  { name: 'Guliston', offset: 3, lat: 40.4897, lon: 68.7842 },
+  { name: 'Qarshi', offset: 12, lat: 38.8606, lon: 65.7891 },
+  { name: 'Termiz', offset: 9, lat: 37.2242, lon: 67.2783 },
+  { name: 'Navoiy', offset: 19, lat: 40.0844, lon: 65.3792 },
+  { name: 'Andijon', offset: -12, lat: 40.7821, lon: 72.3442 },
+  { name: 'Namangan', offset: -9, lat: 40.9983, lon: 71.6726 },
+  { name: "Farg'ona", offset: -10, lat: 40.3842, lon: 71.7843 },
+  { name: 'Urganch', offset: 35, lat: 41.5500, lon: 60.6333 },
+  { name: 'Nukus', offset: 38, lat: 42.4619, lon: 59.6166 }
+];
+
+const DAILY_GOALS = [
+  { id: 'quran', label: "Qur'on o'qish" },
+  { id: 'taroveh', label: 'Taroveh namozi' },
+  { id: 'sadaqa', label: 'Sadaqa berish' },
+  { id: 'zikr', label: 'Zikr va istigfor' },
+  { id: 'family', label: 'Oilaga yordam' }
+];
+
+const UZ_MONTHS = [
+  'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
+  'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
+];
+
+const UZ_WEEKDAYS = [
+  'Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'
+];
+
+const STORAGE_KEYS = {
+  city: 'ramazon2027_city',
+  alarm: 'ramazon2027_alarm',
+  prayers: 'ramazon2027_prayers',
+  fasting: 'ramazon2027_fasting',
+  goals: 'ramazon2027_goals',
+  tasbih: 'ramazon2027_tasbih'
+};
+
+// ============================================================
+// 3. STATE MANAGEMENT
+// ============================================================
+const state = {
+  city: localStorage.getItem(STORAGE_KEYS.city) || 'Toshkent',
+  alarm: loadJSON(STORAGE_KEYS.alarm, { enabled: false, offset: '30', customTime: '05:00' }),
+  prayers: loadJSON(STORAGE_KEYS.prayers, {
+    bomdod: false,
+    peshin: false,
+    asr: false,
+    shom: false,
+    xufton: false
+  }),
+  fasting: loadJSON(STORAGE_KEYS.fasting, {}),
+  goals: loadJSON(STORAGE_KEYS.goals, {}),
+  tasbih: loadJSON(STORAGE_KEYS.tasbih, { count: 0, target: 33, laps: 0, total: 0 }),
+  lastTriggeredAlarmKey: '',
+  lastTriggeredPrayerKey: '',
+  audioCtx: null,
+  alarmInterval: null,
+  mathAnswer: 0,
+  wakeLock: null,
+  compassActive: false
+};
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : { ...fallback };
+  } catch {
+    return { ...fallback };
+  }
+}
+
+function saveJSON(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+// ============================================================
+// 4. TIME & SCHEDULE HELPERS
+// ============================================================
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+function toLocalDateStr(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function parseMinutes(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function formatMinutes(totalMinutes) {
+  const normalized = ((totalMinutes % 1440) + 1440) % 1440;
+  const h = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  return `${pad(h)}:${pad(m)}`;
+}
+
+function addMinutes(hhmm, delta) {
+  return formatMinutes(parseMinutes(hhmm) + delta);
+}
+
+function getCityOffset() {
+  const found = CITIES.find((c) => c.name === state.city);
+  return found ? found.offset : 0;
+}
+
+function getAdjustedEntry(entry) {
+  const offset = getCityOffset();
+  return {
+    ...entry,
+    suhoor: addMinutes(entry.suhoor, offset),
+    iftar: addMinutes(entry.iftar, offset)
+  };
+}
+
+function getPrayerTimesForEntry(adjustedEntry) {
+  const offset = getCityOffset();
+  const bomdod = addMinutes(adjustedEntry.suhoor, 5);
+  const peshin = addMinutes('12:35', offset);
+  const asr = addMinutes('16:05', offset);
+  const shom = adjustedEntry.iftar;
+  const xufton = addMinutes(adjustedEntry.iftar, 80);
+
+  return [
+    { key: 'bomdod', name: 'Bomdod', sub: 'Saharlikdan 5 daq keyin', time: bomdod },
+    { key: 'peshin', name: 'Peshin', sub: 'Taxminiy peshin vaqti', time: peshin },
+    { key: 'asr', name: 'Asr', sub: 'Taxminiy asr vaqti', time: asr },
+    { key: 'shom', name: 'Shom', sub: 'Iftorlik vaqti', time: shom },
+    { key: 'xufton', name: 'Xufton', sub: 'Shomdan 1 soat 20 daq keyin', time: xufton }
+  ];
+}
+
+function makeDateTime(dateStr, hhmm) {
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  const [h, m] = hhmm.split(':').map(Number);
+  return new Date(y, mo - 1, d, h, m, 0, 0);
+}
+
+function getActiveDisplayEntry(now) {
+  const todayStr = toLocalDateStr(now);
+  const exact = RAMADAN_SCHEDULE.find((e) => e.date === todayStr);
+  if (exact) return { entry: getAdjustedEntry(exact), mode: 'current' };
+
+  if (todayStr < RAMADAN_SCHEDULE[0].date) {
+    return { entry: getAdjustedEntry(RAMADAN_SCHEDULE[0]), mode: 'upcoming' };
+  }
+
+  const last = RAMADAN_SCHEDULE[RAMADAN_SCHEDULE.length - 1];
+  return { entry: getAdjustedEntry(last), mode: 'ended' };
+}
+
+function getNextCountdownTarget(now) {
+  for (let i = 0; i < RAMADAN_SCHEDULE.length; i += 1) {
+    const adj = getAdjustedEntry(RAMADAN_SCHEDULE[i]);
+    const suhoorDt = makeDateTime(adj.date, adj.suhoor);
+    if (now < suhoorDt) {
+      return {
+        type: 'Saharlik',
+        targetDate: suhoorDt,
+        entry: adj
+      };
+    }
+    const iftarDt = makeDateTime(adj.date, adj.iftar);
+    if (now < iftarDt) {
+      return {
+        type: 'Iftorlik',
+        targetDate: iftarDt,
+        entry: adj
+      };
+    }
+  }
+  return null;
+}
+
+function formatUzDate(date) {
+  return `${date.getDate()} ${UZ_MONTHS[date.getMonth()]} ${date.getFullYear()}, ${UZ_WEEKDAYS[date.getDay()]}`;
+}
+
+function formatShortDate(dateStr) {
+  const [, mo, d] = dateStr.split('-').map(Number);
+  return `${pad(d)}.${pad(mo)}`;
+}
+
+// ============================================================
+// 5. DOM REFERENCES
+// ============================================================
+const el = {
+  citySelect: document.getElementById('citySelect'),
+  ramadanDayBadge: document.getElementById('ramadanDayBadge'),
+  liveDate: document.getElementById('liveDate'),
+  liveClock: document.getElementById('liveClock'),
+  countdownLabel: document.getElementById('countdownLabel'),
+  countdownTimer: document.getElementById('countdownTimer'),
+  countdownTargetInfo: document.getElementById('countdownTargetInfo'),
+  todaySuhoor: document.getElementById('todaySuhoor'),
+  todayIftar: document.getElementById('todayIftar'),
+  shareBtn: document.getElementById('shareBtn'),
+  shareHeroBtn: document.getElementById('shareHeroBtn'),
+  nightModeBtn: document.getElementById('nightModeBtn'),
+  nightModeOverlay: document.getElementById('nightModeOverlay'),
+  exitNightModeBtn: document.getElementById('exitNightModeBtn'),
+  nightDate: document.getElementById('nightDate'),
+  nightClock: document.getElementById('nightClock'),
+  nightAlarmInfo: document.getElementById('nightAlarmInfo'),
+  nightCountdownInfo: document.getElementById('nightCountdownInfo'),
+  wakeLockStatus: document.getElementById('wakeLockStatus'),
+  suhoorAlarmToggle: document.getElementById('suhoorAlarmToggle'),
+  alarmOffsetSelect: document.getElementById('alarmOffsetSelect'),
+  customAlarmWrap: document.getElementById('customAlarmWrap'),
+  customAlarmTime: document.getElementById('customAlarmTime'),
+  calculatedAlarmTime: document.getElementById('calculatedAlarmTime'),
+  testAlarmBtn: document.getElementById('testAlarmBtn'),
+  prayerTimesList: document.getElementById('prayerTimesList'),
+  goalsDateLabel: document.getElementById('goalsDateLabel'),
+  goalsProgressText: document.getElementById('goalsProgressText'),
+  goalsProgressBar: document.getElementById('goalsProgressBar'),
+  goalsList: document.getElementById('goalsList'),
+  fastingSummaryBadge: document.getElementById('fastingSummaryBadge'),
+  scheduleTableBody: document.getElementById('scheduleTableBody'),
+  homeFastingSummaryBadge: document.getElementById('homeFastingSummaryBadge'),
+  homeScheduleTableBody: document.getElementById('homeScheduleTableBody'),
+  compassRing: document.getElementById('compassRing'),
+  compassDial: document.getElementById('compassDial'),
+  qiblaArrowGroup: document.getElementById('qiblaArrowGroup'),
+  qiblaTargetDeg: document.getElementById('qiblaTargetDeg'),
+  deviceHeadingText: document.getElementById('deviceHeadingText'),
+  manualHeadingSlider: document.getElementById('manualHeadingSlider'),
+  resetCompassBtn: document.getElementById('resetCompassBtn'),
+  qiblaStatusText: document.getElementById('qiblaStatusText'),
+  compassPermBtn: document.getElementById('compassPermBtn'),
+  tasbihTapBtn: document.getElementById('tasbihTapBtn'),
+  tasbihResetBtn: document.getElementById('tasbihResetBtn'),
+  tasbihCount: document.getElementById('tasbihCount'),
+  tasbihTargetLabel: document.getElementById('tasbihTargetLabel'),
+  tasbihLaps: document.getElementById('tasbihLaps'),
+  tasbihTotal: document.getElementById('tasbihTotal'),
+  tasbihProgressRing: document.getElementById('tasbihProgressRing'),
+  alarmModal: document.getElementById('alarmModal'),
+  mathQuestion: document.getElementById('mathQuestion'),
+  mathForm: document.getElementById('mathForm'),
+  mathAnswerInput: document.getElementById('mathAnswerInput'),
+  mathError: document.getElementById('mathError'),
+  toast: document.getElementById('toast')
+};
+
+// ============================================================
+// 6. TOAST HELPER
+// ============================================================
+let toastTimer = null;
+function showToast(msg) {
+  el.toast.textContent = msg;
+  el.toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.toast.classList.add('hidden');
+  }, 2800);
+}
+
+// ============================================================
+// 7. WEB AUDIO API ALARM & CHIME
+// ============================================================
+function ensureAudioContext() {
+  if (!state.audioCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) state.audioCtx = new AudioCtx();
+  }
+  if (state.audioCtx && state.audioCtx.state === 'suspended') {
+    state.audioCtx.resume().catch(() => {});
+  }
+  return state.audioCtx;
+}
+
+function playBeepSequence(freq = 880, pulses = 3) {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  for (let i = 0; i < pulses; i += 1) {
+    const start = now + i * 0.24;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.exponentialRampToValueAtTime(0.28, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.19);
+  }
+}
+
+function startRepeatingAlarm() {
+  stopRepeatingAlarm();
+  playBeepSequence(880, 3);
+  state.alarmInterval = setInterval(() => {
+    playBeepSequence(880, 3);
+    if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+  }, 1600);
+}
+
+function stopRepeatingAlarm() {
+  if (state.alarmInterval) {
+    clearInterval(state.alarmInterval);
+    state.alarmInterval = null;
+  }
+}
+
+function generateMathProblem() {
+  const a = Math.floor(Math.random() * 14) + 5;
+  const b = Math.floor(Math.random() * 12) + 3;
+  state.mathAnswer = a + b;
+  el.mathQuestion.textContent = `${a} + ${b} = ?`;
+  el.mathAnswerInput.value = '';
+  el.mathError.classList.add('hidden');
+}
+
+function triggerSuhoorAlarmModal() {
+  generateMathProblem();
+  el.alarmModal.classList.remove('hidden');
+  startRepeatingAlarm();
+  setTimeout(() => el.mathAnswerInput.focus(), 100);
+}
+
+// ============================================================
+// 8. CITY SELECTOR & ALARM CALCULATION
+// ============================================================
+function initCities() {
+  el.citySelect.innerHTML = '';
+  CITIES.forEach((c) => {
+    const opt = document.createElement('option');
+    opt.value = c.name;
+    const sign = c.offset > 0 ? `+${c.offset}` : `${c.offset}`;
+    opt.textContent = `${c.name} (${sign} daq)`;
+    if (c.name === state.city) opt.selected = true;
+    el.citySelect.appendChild(opt);
+  });
+
+  el.citySelect.addEventListener('change', (e) => {
+    state.city = e.target.value;
+    localStorage.setItem(STORAGE_KEYS.city, state.city);
+    renderAll();
+    showToast(`${state.city} vaqtlari qo'llandi`);
+  });
+}
+
+function getScheduledAlarmTime(suhoorTime) {
+  if (state.alarm.offset === 'custom') {
+    return state.alarm.customTime || '05:00';
+  }
+  const minus = Number(state.alarm.offset) || 30;
+  return addMinutes(suhoorTime, -minus);
+}
+
+function initAlarmControls() {
+  el.suhoorAlarmToggle.checked = Boolean(state.alarm.enabled);
+  el.alarmOffsetSelect.value = state.alarm.offset || '30';
+  el.customAlarmTime.value = state.alarm.customTime || '05:00';
+  el.customAlarmWrap.classList.toggle('hidden', state.alarm.offset !== 'custom');
+
+  el.suhoorAlarmToggle.addEventListener('change', () => {
+    ensureAudioContext();
+    state.alarm.enabled = el.suhoorAlarmToggle.checked;
+    saveJSON(STORAGE_KEYS.alarm, state.alarm);
+    updateClockAndCountdown();
+    showToast(state.alarm.enabled ? 'Saharlik budilnigi yoqildi' : "Saharlik budilnigi o'chirildi");
+  });
+
+  el.alarmOffsetSelect.addEventListener('change', () => {
+    state.alarm.offset = el.alarmOffsetSelect.value;
+    el.customAlarmWrap.classList.toggle('hidden', state.alarm.offset !== 'custom');
+    saveJSON(STORAGE_KEYS.alarm, state.alarm);
+    updateClockAndCountdown();
+  });
+
+  el.customAlarmTime.addEventListener('change', () => {
+    state.alarm.customTime = el.customAlarmTime.value || '05:00';
+    saveJSON(STORAGE_KEYS.alarm, state.alarm);
+    updateClockAndCountdown();
+  });
+
+  el.testAlarmBtn.addEventListener('click', () => {
+    ensureAudioContext();
+    triggerSuhoorAlarmModal();
+  });
+
+  el.mathForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = Number(el.mathAnswerInput.value.trim());
+    if (val === state.mathAnswer) {
+      stopRepeatingAlarm();
+      el.alarmModal.classList.add('hidden');
+      showToast("Budilnik o'chirildi. Saharlik muborak!");
+    } else {
+      el.mathError.classList.remove('hidden');
+      el.mathAnswerInput.select();
+    }
+  });
+}
+
+// ============================================================
+// 9. PRAYER TIMES LIST
+// ============================================================
+function renderPrayerTimes() {
+  const now = new Date();
+  const { entry } = getActiveDisplayEntry(now);
+  const prayers = getPrayerTimesForEntry(entry);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  let nextKey = prayers.find((p) => parseMinutes(p.time) > nowMinutes)?.key || prayers[0].key;
+
+  el.prayerTimesList.innerHTML = '';
+  prayers.forEach((p) => {
+    const row = document.createElement('div');
+    row.className = `prayer-item ${p.key === nextKey ? 'next-prayer' : ''}`;
+
+    const checked = Boolean(state.prayers[p.key]);
+    row.innerHTML = `
+      <div class="prayer-left">
+        <span class="prayer-name">${p.name}</span>
+        <span class="prayer-sub">${p.sub}</span>
+      </div>
+      <div class="prayer-right">
+        <span class="prayer-time">${p.time}</span>
+        <label class="switch" aria-label="${p.name} bildirishnomasi">
+          <input type="checkbox" data-prayer="${p.key}" ${checked ? 'checked' : ''} />
+          <span class="slider"></span>
+        </label>
+      </div>
+    `;
+
+    const input = row.querySelector('input');
+    input.addEventListener('change', () => {
+      ensureAudioContext();
+      state.prayers[p.key] = input.checked;
+      saveJSON(STORAGE_KEYS.prayers, state.prayers);
+      if (input.checked && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+      showToast(`${p.name} eslatmasi ${input.checked ? 'yoqildi' : "o'chirildi"}`);
+    });
+
+    el.prayerTimesList.appendChild(row);
+  });
+}
+
+// ============================================================
+// 10. LIVE CLOCK, COUNTDOWN & ALARM CHECKER
+// ============================================================
+function updateClockAndCountdown() {
+  const now = new Date();
+  const hhmmss = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const dateLabel = formatUzDate(now);
+
+  el.liveClock.textContent = hhmmss;
+  el.liveDate.textContent = dateLabel;
+  el.nightClock.textContent = hhmm;
+  el.nightDate.textContent = dateLabel;
+
+  const { entry, mode } = getActiveDisplayEntry(now);
+  el.todaySuhoor.textContent = entry.suhoor;
+  el.todayIftar.textContent = entry.iftar;
+
+  if (mode === 'current') {
+    el.ramadanDayBadge.textContent = entry.day ? `Ramazon • ${entry.day}-kun` : 'Tayyorgarlik kuni';
+    el.ramadanDayBadge.classList.add('badge-gold');
+  } else if (mode === 'upcoming') {
+    el.ramadanDayBadge.textContent = 'Ramazon 2027 yaqinlashmoqda';
+    el.ramadanDayBadge.classList.remove('badge-gold');
+  } else {
+    el.ramadanDayBadge.textContent = 'Ramazon 2027 yakunlandi';
+    el.ramadanDayBadge.classList.remove('badge-gold');
+  }
+
+  const alarmTime = getScheduledAlarmTime(entry.suhoor);
+  el.calculatedAlarmTime.textContent = alarmTime;
+  el.nightAlarmInfo.textContent = state.alarm.enabled
+    ? `Budilnik yoqilgan: ${alarmTime}`
+    : "Budilnik o'chirilgan";
+
+  const target = getNextCountdownTarget(now);
+  if (target) {
+    const diffSec = Math.max(0, Math.floor((target.targetDate - now) / 1000));
+    const hrs = Math.floor(diffSec / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+    const countdownStr = `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+
+    el.countdownLabel.textContent = `${target.type}gacha qoldi:`;
+    el.countdownTimer.textContent = countdownStr;
+    el.countdownTargetInfo.textContent = `${formatShortDate(target.entry.date)} (${target.entry.weekday}) • ${target.type}: ${target.type === 'Saharlik' ? target.entry.suhoor : target.entry.iftar}`;
+    el.nightCountdownInfo.textContent = `${target.type}gacha: ${countdownStr}`;
+  } else {
+    el.countdownLabel.textContent = 'Ramazon 1448 yakunlandi';
+    el.countdownTimer.textContent = '00:00:00';
+    el.countdownTargetInfo.textContent = 'Hayit bayramingiz muborak bo‘lsin!';
+    el.nightCountdownInfo.textContent = 'Ramazon yakunlandi';
+  }
+
+  checkScheduledAlarms(now, hhmm, alarmTime, entry);
+}
+
+function checkScheduledAlarms(now, hhmm, alarmTime, entry) {
+  const todayStr = toLocalDateStr(now);
+
+  // Smart Suhoor Alarm
+  if (state.alarm.enabled && hhmm === alarmTime) {
+    const key = `${todayStr}_${alarmTime}`;
+    if (state.lastTriggeredAlarmKey !== key) {
+      state.lastTriggeredAlarmKey = key;
+      triggerSuhoorAlarmModal();
+    }
+  }
+
+  // 5 Prayer Notifications
+  const prayers = getPrayerTimesForEntry(entry);
+  prayers.forEach((p) => {
+    if (state.prayers[p.key] && hhmm === p.time) {
+      const pKey = `${todayStr}_${p.key}_${p.time}`;
+      if (state.lastTriggeredPrayerKey !== pKey) {
+        state.lastTriggeredPrayerKey = pKey;
+        playBeepSequence(660, 2);
+        showToast(`${p.name} namozi vaqti kirdi (${p.time})`);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(`${p.name} vaqti (${state.city})`, {
+            body: `Soat ${p.time} — ${p.name} namozi vaqti kirdi.`
+          });
+        }
+      }
+    }
+  });
+}
+
+// ============================================================
+// 11. NIGHT MODE & SCREEN WAKE LOCK
+// ============================================================
+async function enterNightMode() {
+  el.nightModeOverlay.classList.remove('hidden');
+  if ('wakeLock' in navigator) {
+    try {
+      state.wakeLock = await navigator.wakeLock.request('screen');
+      el.wakeLockStatus.textContent = "Ekran uyg'oq rejimi faol (Wake Lock)";
+    } catch {
+      el.wakeLockStatus.textContent = "Wake Lock ruxsati berilmadi";
+    }
+  } else {
+    el.wakeLockStatus.textContent = 'Brauzer Wake Lock-ni qo‘llamaydi';
+  }
+}
+
+async function exitNightMode() {
+  el.nightModeOverlay.classList.add('hidden');
+  if (state.wakeLock) {
+    try {
+      await state.wakeLock.release();
+    } catch {
+      // ignore
+    }
+    state.wakeLock = null;
+  }
+}
+
+// ============================================================
+// 12. RAMADAN JOURNAL & DAILY GOALS
+// ============================================================
+function renderGoals() {
+  const todayStr = toLocalDateStr(new Date());
+  const todayGoals = state.goals[todayStr] || {};
+  el.goalsDateLabel.textContent = `Bugun: ${formatUzDate(new Date())}`;
+
+  let doneCount = 0;
+  el.goalsList.innerHTML = '';
+
+  DAILY_GOALS.forEach((goal) => {
+    const isDone = Boolean(todayGoals[goal.id]);
+    if (isDone) doneCount += 1;
+
+    const label = document.createElement('label');
+    label.className = `goal-item ${isDone ? 'done' : ''}`;
+    label.innerHTML = `
+      <input type="checkbox" ${isDone ? 'checked' : ''} />
+      <span>${goal.label}</span>
+    `;
+
+    label.querySelector('input').addEventListener('change', (e) => {
+      if (!state.goals[todayStr]) state.goals[todayStr] = {};
+      state.goals[todayStr][goal.id] = e.target.checked;
+      saveJSON(STORAGE_KEYS.goals, state.goals);
+      renderGoals();
+    });
+
+    el.goalsList.appendChild(label);
+  });
+
+  const pct = Math.round((doneCount / DAILY_GOALS.length) * 100);
+  el.goalsProgressText.textContent = `${doneCount} / ${DAILY_GOALS.length}`;
+  el.goalsProgressBar.style.width = `${pct}%`;
+}
+
+function populateScheduleTable(tbodyEl, summaryBadgeEl) {
+  if (!tbodyEl || !summaryBadgeEl) return;
+  const todayStr = toLocalDateStr(new Date());
+  tbodyEl.innerHTML = '';
+
+  let fastedTotal = 0;
+  RAMADAN_SCHEDULE.forEach((raw) => {
+    const entry = getAdjustedEntry(raw);
+    const isFriday = entry.weekday === 'Juma';
+    const isToday = entry.date === todayStr;
+
+    const tr = document.createElement('tr');
+    if (isFriday) tr.classList.add('friday-row');
+    if (isToday) tr.classList.add('today-row');
+
+    let statusCellHtml = '<span class="prep-label">Tayyorgarlik</span>';
+    if (entry.day !== null) {
+      const fasted = Boolean(state.fasting[entry.date]);
+      if (fasted) fastedTotal += 1;
+      statusCellHtml = `
+        <button type="button" class="fast-toggle-btn ${fasted ? 'fasted' : ''}" data-date="${entry.date}">
+          ${fasted ? 'Tutdim ✓' : "Qazo / Yo'q"}
+        </button>
+      `;
+    }
+
+    tr.innerHTML = `
+      <td>${entry.day !== null ? `${entry.day}-kun` : '—'}</td>
+      <td>${formatShortDate(entry.date)} (${entry.weekday})</td>
+      <td>${entry.suhoor}</td>
+      <td>${entry.iftar}</td>
+      <td>${statusCellHtml}</td>
+    `;
+
+    const btn = tr.querySelector('.fast-toggle-btn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const d = btn.dataset.date;
+        state.fasting[d] = !state.fasting[d];
+        saveJSON(STORAGE_KEYS.fasting, state.fasting);
+        renderScheduleTable();
+      });
+    }
+
+    tbodyEl.appendChild(tr);
+  });
+
+  summaryBadgeEl.textContent = `${fastedTotal} / 29 kun`;
+}
+
+function renderScheduleTable() {
+  populateScheduleTable(el.scheduleTableBody, el.fastingSummaryBadge);
+  populateScheduleTable(el.homeScheduleTableBody, el.homeFastingSummaryBadge);
+}
+
+// ============================================================
+// 13. QIBLA COMPASS (DeviceOrientationEvent + Manual Fallback)
+// ============================================================
+let currentHeading = 0;
+let hasAbsoluteReading = false;
+let sensorReceivedData = false;
+let wasAligned = false;
+
+function getCityQiblaBearing(cityName) {
+  const city = CITIES.find((c) => c.name === cityName) || CITIES[0];
+  const kaabaLat = (21.4225 * Math.PI) / 180;
+  const kaabaLon = (39.8262 * Math.PI) / 180;
+  const lat = (city.lat * Math.PI) / 180;
+  const lon = (city.lon * Math.PI) / 180;
+  const dLon = kaabaLon - lon;
+
+  const y = Math.sin(dLon) * Math.cos(kaabaLat);
+  const x = Math.cos(lat) * Math.sin(kaabaLat) - Math.sin(lat) * Math.cos(kaabaLat) * Math.cos(dLon);
+  const brng = (Math.atan2(y, x) * 180) / Math.PI;
+  return Math.round((brng + 360) % 360);
+}
+
+function getCardinalUz(deg) {
+  const dirs = ['Shimol', 'Sh-Sharq', 'Sharq', 'J-Sharq', 'Janub', "J-G'arb", "G'arb", "Sh-G'arb"];
+  return dirs[Math.round(((deg % 360) / 45)) % 8];
+}
+
+function updateQiblaTargetDisplay() {
+  const qiblaDeg = getCityQiblaBearing(state.city);
+  if (el.qiblaArrowGroup) {
+    el.qiblaArrowGroup.setAttribute('transform', `rotate(${qiblaDeg} 100 100)`);
+  }
+  if (el.qiblaTargetDeg) {
+    el.qiblaTargetDeg.textContent = `${qiblaDeg}° (${getCardinalUz(qiblaDeg)})`;
+  }
+  updateCompassUI(currentHeading, false);
+}
+
+function updateCompassUI(heading, fromSensor = true) {
+  currentHeading = ((heading % 360) + 360) % 360;
+  const rounded = Math.round(currentHeading);
+  const qiblaDeg = getCityQiblaBearing(state.city);
+
+  el.deviceHeadingText.textContent = `${rounded}° (${getCardinalUz(rounded)})`;
+  el.compassDial.style.transform = `rotate(${-currentHeading}deg)`;
+  if (el.manualHeadingSlider && fromSensor) {
+    el.manualHeadingSlider.value = String(rounded);
+  }
+
+  const diff = Math.abs(((qiblaDeg - rounded + 540) % 360) - 180);
+  const aligned = diff <= 8;
+  if (el.compassRing) {
+    el.compassRing.classList.toggle('qibla-aligned', aligned);
+  }
+
+  if (aligned) {
+    el.qiblaStatusText.textContent = "✅ Qibla yo'nalishiga to'g'ri yuzlandingiz!";
+    if (!wasAligned && fromSensor && navigator.vibrate) navigator.vibrate(40);
+  } else {
+    el.qiblaStatusText.textContent = `Oltin strelkani tepaga (▼) keltiring — Qibla ${qiblaDeg}° (${getCardinalUz(qiblaDeg)}) tomonda.`;
+  }
+  wasAligned = aligned;
+}
+
+function handleOrientation(event, isAbsolute = false) {
+  let heading = null;
+  if (typeof event.webkitCompassHeading === 'number') {
+    heading = event.webkitCompassHeading;
+  } else if (typeof event.alpha === 'number') {
+    if (!isAbsolute && hasAbsoluteReading) return;
+    heading = (360 - event.alpha) % 360;
+  }
+
+  if (heading === null || Number.isNaN(heading)) return;
+  if (isAbsolute || event.absolute === true) hasAbsoluteReading = true;
+  sensorReceivedData = true;
+  updateCompassUI(heading, true);
+}
+
+async function enableCompass() {
+  if (typeof DeviceOrientationEvent === 'undefined') {
+    el.qiblaStatusText.textContent = "Qurilmada kompas sensori topilmadi. Yuqoridagi slayderdan foydalaning.";
+    return;
+  }
+
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const perm = await DeviceOrientationEvent.requestPermission();
+      if (perm !== 'granted') {
+        showToast('Kompasga ruxsat berilmadi');
+        return;
+      }
+    } catch {
+      showToast('Kompas ruxsatida xatolik');
+      return;
+    }
+  }
+
+  if (!state.compassActive) {
+    window.addEventListener('deviceorientationabsolute', (e) => handleOrientation(e, true), true);
+    window.addEventListener('deviceorientation', (e) => handleOrientation(e, false), true);
+    state.compassActive = true;
+    el.compassPermBtn.textContent = 'Kompas sensori tinglanmoqda...';
+
+    setTimeout(() => {
+      if (sensorReceivedData) {
+        el.compassPermBtn.textContent = 'Kompas faol';
+      } else {
+        el.compassPermBtn.textContent = "Sensor topilmadi (slayderdan foydalaning)";
+        el.qiblaStatusText.textContent =
+          "Kompyuter yoki bu brauzerda magnit sensor mavjud emas. Yuqoridagi slayderni burib Qibla yo'nalishini ko'rishingiz mumkin.";
+      }
+    }, 1500);
+  }
+}
+
+function initQiblaControls() {
+  updateQiblaTargetDisplay();
+
+  if (el.manualHeadingSlider) {
+    el.manualHeadingSlider.addEventListener('input', (e) => {
+      updateCompassUI(Number(e.target.value), false);
+    });
+  }
+
+  if (el.resetCompassBtn) {
+    el.resetCompassBtn.addEventListener('click', () => {
+      if (el.manualHeadingSlider) el.manualHeadingSlider.value = '0';
+      updateCompassUI(0, false);
+    });
+  }
+}
+
+// ============================================================
+// 14. DIGITAL TASBIH
+// ============================================================
+const RING_CIRCUMFERENCE = 502.65;
+
+function renderTasbih() {
+  const { count, target, laps, total } = state.tasbih;
+  el.tasbihCount.textContent = count;
+  el.tasbihTargetLabel.textContent = target === 0 ? '∞ cheksiz' : `/ ${target}`;
+  el.tasbihLaps.textContent = laps;
+  el.tasbihTotal.textContent = total;
+
+  let ratio = 0;
+  if (target > 0) {
+    ratio = Math.min(1, count / target);
+  } else {
+    ratio = (count % 33) / 33;
+  }
+  el.tasbihProgressRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.target) === target);
+  });
+}
+
+function initTasbih() {
+  renderTasbih();
+
+  el.tasbihTapBtn.addEventListener('click', () => {
+    el.tasbihTapBtn.classList.remove('pulse-pop');
+    void el.tasbihTapBtn.offsetWidth;
+    el.tasbihTapBtn.classList.add('pulse-pop');
+
+    state.tasbih.count += 1;
+    state.tasbih.total += 1;
+
+    if (state.tasbih.target > 0 && state.tasbih.count >= state.tasbih.target) {
+      state.tasbih.count = 0;
+      state.tasbih.laps += 1;
+      if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
+      showToast(`${state.tasbih.target} talik aylana yakunlandi!`);
+    } else if (navigator.vibrate) {
+      navigator.vibrate(25);
+    }
+
+    saveJSON(STORAGE_KEYS.tasbih, state.tasbih);
+    renderTasbih();
+  });
+
+  el.tasbihResetBtn.addEventListener('click', () => {
+    state.tasbih.count = 0;
+    state.tasbih.laps = 0;
+    saveJSON(STORAGE_KEYS.tasbih, state.tasbih);
+    renderTasbih();
+    showToast('Tasbeh nolga tushirildi');
+  });
+
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.tasbih.target = Number(btn.dataset.target);
+      state.tasbih.count = 0;
+      saveJSON(STORAGE_KEYS.tasbih, state.tasbih);
+      renderTasbih();
+    });
+  });
+}
+
+// ============================================================
+// 15. SHARE & COPY DUAS
+// ============================================================
+async function shareTodayTimes() {
+  const now = new Date();
+  const { entry } = getActiveDisplayEntry(now);
+  const dayText = entry.day ? `Ramazon ${entry.day}-kun` : 'Ramazon 2027 tayyorgarlik';
+  const text = [
+    `🌙 ${dayText} (${entry.date}, ${entry.weekday})`,
+    `📍 Shahar: ${state.city}`,
+    `🌅 Saharlik (og'iz yopish): ${entry.suhoor}`,
+    `🌇 Iftorlik (og'iz ochish): ${entry.iftar}`,
+    `🤲 Ro'za va ibodatlaringiz qabul bo'lsin!`
+  ].join('\n');
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `Ramazon 2027 — ${state.city}`,
+        text
+      });
+      return;
+    } catch {
+      // Fallback to clipboard if user cancelled or share failed
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Matn nusxalandi! Telegram yoki WhatsApp-ga yuboring');
+  } catch {
+    showToast('Ulashish imkoni bo‘lmadi');
+  }
+}
+
+function initDuasCopy() {
+  const duas = {
+    suhoor: "Saharlik duosi: Navaytu an asuma sovma shahri ramazona minal fajri ilal mag'ribi, xolisan lillahi ta'ala. Allohu akbar.",
+    iftar: "Iftorlik duosi: Allohumma laka sumtu va bika amantu va a'layka tavakkaltu va a'la rizqika aftartu, fag'firli ma qoddamtu va ma axxortu."
+  };
+
+  document.querySelectorAll('.copy-dua-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.dua;
+      try {
+        await navigator.clipboard.writeText(duas[key]);
+        showToast('Duo nusxalandi');
+      } catch {
+        showToast('Nusxalab bo‘lmadi');
+      }
+    });
+  });
+}
+
+// ============================================================
+// 16. BOTTOM TAB NAVIGATION
+// ============================================================
+function initNavigation() {
+  const navButtons = document.querySelectorAll('.nav-item');
+  const panels = document.querySelectorAll('.tab-panel');
+
+  navButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.tab;
+      navButtons.forEach((b) => b.classList.remove('active'));
+      panels.forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(targetId).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+}
+
+// ============================================================
+// 17. RENDER ALL & INIT
+// ============================================================
+function renderAll() {
+  updateClockAndCountdown();
+  renderPrayerTimes();
+  renderGoals();
+  renderScheduleTable();
+  updateQiblaTargetDisplay();
+}
+
+function init() {
+  initCities();
+  initAlarmControls();
+  initNavigation();
+  initTasbih();
+  initDuasCopy();
+  initQiblaControls();
+
+  el.shareBtn.addEventListener('click', shareTodayTimes);
+  el.shareHeroBtn.addEventListener('click', shareTodayTimes);
+  el.nightModeBtn.addEventListener('click', enterNightMode);
+  el.exitNightModeBtn.addEventListener('click', exitNightMode);
+  el.compassPermBtn.addEventListener('click', enableCompass);
+
+  renderAll();
+  setInterval(updateClockAndCountdown, 1000);
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
