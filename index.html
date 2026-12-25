@@ -59,10 +59,16 @@
           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
           <circle cx="12" cy="10" r="3" />
         </svg>
-        Shahar tanlash:
+        Shahar:
       </label>
-      <select id="citySelect" class="city-select" aria-label="Shahar tanlash"></select>
+      <div class="city-controls">
+        <select id="citySelect" class="city-select" aria-label="Shahar tanlash"></select>
+        <button id="gpsDetectBtn" class="gps-btn" type="button" title="GPS orqali joylashuvni aniqlash">
+          📍 GPS
+        </button>
+      </div>
     </div>
+    <div id="gpsStatusBar" class="gps-status-bar">GPS: Tekshirilmoqda...</div>
 
     <!-- Main Tab Views -->
     <main class="main-content">

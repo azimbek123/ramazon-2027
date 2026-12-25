@@ -211,6 +211,45 @@ body {
   outline: none;
 }
 
+.city-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.gps-btn {
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gps-btn:active {
+  transform: scale(0.96);
+}
+
+.gps-status-bar {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 0 4px;
+  margin-top: -6px;
+}
+
+.gps-status-bar.gps-ok {
+  color: var(--success);
+}
+
+.gps-status-bar.gps-no {
+  color: #fca5a5;
+}
+
 .city-select {
   flex: 1;
   max-width: 220px;
@@ -1200,13 +1239,19 @@ body {
     padding: 24px 28px 36px;
     display: grid;
     grid-template-columns: 230px 1fr;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     grid-template-areas:
       "header header"
       "sidebar city"
+      "sidebar gps"
       "sidebar main";
-    gap: 18px 24px;
+    gap: 14px 24px;
     align-items: start;
+  }
+
+  .gps-status-bar {
+    grid-area: gps;
+    margin-top: -6px;
   }
 
   .app-header {

@@ -104,7 +104,8 @@ const state = {
   alarmInterval: null,
   mathAnswer: 0,
   wakeLock: null,
-  compassActive: false
+  compassActive: false,
+  gpsCoords: null
 };
 
 function loadJSON(key, fallback) {
@@ -234,6 +235,8 @@ function formatShortDate(dateStr) {
 // ============================================================
 const el = {
   citySelect: document.getElementById('citySelect'),
+  gpsDetectBtn: document.getElementById('gpsDetectBtn'),
+  gpsStatusBar: document.getElementById('gpsStatusBar'),
   ramadanDayBadge: document.getElementById('ramadanDayBadge'),
   liveDate: document.getElementById('liveDate'),
   liveClock: document.getElementById('liveClock'),
@@ -716,17 +719,91 @@ let sensorReceivedData = false;
 let wasAligned = false;
 
 function getCityQiblaBearing(cityName) {
-  const city = CITIES.find((c) => c.name === cityName) || CITIES[0];
+  let latDeg;
+  let lonDeg;
+  if (state.gpsCoords) {
+    latDeg = state.gpsCoords.lat;
+    lonDeg = state.gpsCoords.lon;
+  } else {
+    const city = CITIES.find((c) => c.name === cityName) || CITIES[0];
+    latDeg = city.lat;
+    lonDeg = city.lon;
+  }
   const kaabaLat = (21.4225 * Math.PI) / 180;
   const kaabaLon = (39.8262 * Math.PI) / 180;
-  const lat = (city.lat * Math.PI) / 180;
-  const lon = (city.lon * Math.PI) / 180;
+  const lat = (latDeg * Math.PI) / 180;
+  const lon = (lonDeg * Math.PI) / 180;
   const dLon = kaabaLon - lon;
 
   const y = Math.sin(dLon) * Math.cos(kaabaLat);
   const x = Math.cos(lat) * Math.sin(kaabaLat) - Math.sin(lat) * Math.cos(kaabaLat) * Math.cos(dLon);
   const brng = (Math.atan2(y, x) * 180) / Math.PI;
   return Math.round((brng + 360) % 360);
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function findNearestCity(lat, lon) {
+  let best = CITIES[0];
+  let bestDist = Infinity;
+  for (const c of CITIES) {
+    const d = haversineKm(lat, lon, c.lat, c.lon);
+    if (d < bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
+function setGpsStatus(text, statusClass) {
+  if (!el.gpsStatusBar) return;
+  el.gpsStatusBar.textContent = text;
+  el.gpsStatusBar.classList.remove('gps-ok', 'gps-no');
+  if (statusClass) el.gpsStatusBar.classList.add(statusClass);
+}
+
+function detectGpsLocation(isAuto = false) {
+  if (!('geolocation' in navigator)) {
+    setGpsStatus("GPS: Yo'q (qurilma qo'llamaydi)", 'gps-no');
+    if (!isAuto) showToast("GPS: Yo'q");
+    return;
+  }
+
+  setGpsStatus('GPS: Aniqlanmoqda...', '');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      state.gpsCoords = { lat: latitude, lon: longitude };
+      const nearest = findNearestCity(latitude, longitude);
+      state.city = nearest.name;
+      localStorage.setItem(STORAGE_KEYS.city, state.city);
+      if (el.citySelect) el.citySelect.value = state.city;
+
+      setGpsStatus(
+        `📍 GPS: ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (${nearest.name} yaqinida)`,
+        'gps-ok'
+      );
+      renderAll();
+      if (!isAuto) showToast(`GPS aniqlandi: ${nearest.name}`);
+    },
+    (err) => {
+      state.gpsCoords = null;
+      let reason = "signal topilmadi";
+      if (err && err.code === 1) reason = "ruxsat berilmadi";
+      setGpsStatus(`GPS: Yo'q (${reason})`, 'gps-no');
+      if (!isAuto) showToast(`GPS: Yo'q (${reason})`);
+    },
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+  );
 }
 
 function getCardinalUz(deg) {
@@ -1057,8 +1134,12 @@ function init() {
   el.nightModeBtn.addEventListener('click', enterNightMode);
   el.exitNightModeBtn.addEventListener('click', exitNightMode);
   el.compassPermBtn.addEventListener('click', () => enableCompass(false));
+  if (el.gpsDetectBtn) {
+    el.gpsDetectBtn.addEventListener('click', () => detectGpsLocation(false));
+  }
 
   renderAll();
+  detectGpsLocation(true);
   setInterval(updateClockAndCountdown, 1000);
 
   if ('serviceWorker' in navigator) {

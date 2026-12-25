@@ -70,19 +70,19 @@ const RAMADAN_SCHEDULE = [
 ];
 
 const CITIES = [
-  { name: 'Toshkent', offset: 0 },
-  { name: 'Samarqand', offset: 9 },
-  { name: 'Buxoro', offset: 21 },
-  { name: 'Jizzax', offset: 6 },
-  { name: 'Guliston', offset: 3 },
-  { name: 'Qarshi', offset: 12 },
-  { name: 'Termiz', offset: 9 },
-  { name: 'Navoiy', offset: 19 },
-  { name: 'Andijon', offset: -12 },
-  { name: 'Namangan', offset: -9 },
-  { name: "Farg'ona", offset: -10 },
-  { name: 'Urganch', offset: 35 },
-  { name: 'Nukus', offset: 38 }
+  { name: 'Toshkent', offset: 0, lat: 41.2995, lon: 69.2401 },
+  { name: 'Samarqand', offset: 9, lat: 39.6542, lon: 66.9597 },
+  { name: 'Buxoro', offset: 21, lat: 39.7747, lon: 64.4286 },
+  { name: 'Jizzax', offset: 6, lat: 40.1158, lon: 67.8422 },
+  { name: 'Guliston', offset: 3, lat: 40.4897, lon: 68.7842 },
+  { name: 'Qarshi', offset: 12, lat: 38.8606, lon: 65.7891 },
+  { name: 'Termiz', offset: 9, lat: 37.2242, lon: 67.2783 },
+  { name: 'Navoiy', offset: 19, lat: 40.0844, lon: 65.3792 },
+  { name: 'Andijon', offset: -12, lat: 40.7821, lon: 72.3442 },
+  { name: 'Namangan', offset: -9, lat: 40.9983, lon: 71.6726 },
+  { name: "Farg'ona", offset: -10, lat: 40.3842, lon: 71.7843 },
+  { name: 'Urganch', offset: 35, lat: 41.5500, lon: 60.6333 },
+  { name: 'Nukus', offset: 38, lat: 42.4619, lon: 59.6166 }
 ];
 
 const DAILY_GOALS = [
@@ -253,10 +253,32 @@ const MAIN_KEYBOARD = {
     [{ text: '🕌 5 mahal namoz' }, { text: '📆 Taqvim va kundalik' }],
     [{ text: '✅ Kunlik maqsadlar' }, { text: '📿 Tasbeh' }],
     [{ text: '🤲 Duolar' }, { text: '📍 Shahar tanlash' }],
-    [{ text: '🧭 Qibla' }, { text: '📤 Ulashish' }]
+    [{ text: '📡 GPS bilan aniqlash', request_location: true }, { text: '🧭 Qibla' }],
+    [{ text: '📤 Ulashish' }]
   ],
   resize_keyboard: true
 };
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getQiblaBearing(latDeg, lonDeg) {
+  const kaabaLat = (21.4225 * Math.PI) / 180;
+  const kaabaLon = (39.8262 * Math.PI) / 180;
+  const lat = (latDeg * Math.PI) / 180;
+  const lon = (lonDeg * Math.PI) / 180;
+  const dLon = kaabaLon - lon;
+  const y = Math.sin(dLon) * Math.cos(kaabaLat);
+  const x = Math.cos(lat) * Math.sin(kaabaLat) - Math.sin(lat) * Math.cos(kaabaLat) * Math.cos(dLon);
+  return Math.round(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360);
+}
 
 // ============================================================
 // 6. VIEW BUILDERS
@@ -522,8 +544,34 @@ async function sendSuhoorAlarm(user, isTest = false) {
 // ============================================================
 async function handleMessage(msg) {
   const chatId = msg.chat.id;
-  const text = (msg.text || '').trim();
   const user = getUser(chatId);
+
+  if (msg.location) {
+    const { latitude, longitude } = msg.location;
+    let nearest = CITIES[0];
+    let bestDist = Infinity;
+    for (const c of CITIES) {
+      const d = haversineKm(latitude, longitude, c.lat, c.lon);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = c;
+      }
+    }
+    user.city = nearest.name;
+    user.gps = { lat: latitude, lon: longitude };
+    saveDb();
+
+    const qiblaDeg = getQiblaBearing(latitude, longitude);
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: `📡 <b>GPS orqali joylashuv aniqlandi!</b>\n📍 Eng yaqin shahar: <b>${nearest.name}</b>\n🧭 Qibla yo'nalishi: <b>${qiblaDeg}°</b>\n\n${buildTodayMessage(user)}`,
+      parse_mode: 'HTML',
+      reply_markup: MAIN_KEYBOARD
+    });
+    return;
+  }
+
+  const text = (msg.text || '').trim();
 
   // Check if user is answering a ringing alarm math problem
   if (user.pendingMath !== null && /^-?\d+$/.test(text)) {
