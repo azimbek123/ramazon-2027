@@ -79,7 +79,8 @@ const STORAGE_KEYS = {
   prayers: 'ramazon2027_prayers',
   fasting: 'ramazon2027_fasting',
   goals: 'ramazon2027_goals',
-  tasbih: 'ramazon2027_tasbih'
+  tasbih: 'ramazon2027_tasbih',
+  meals: 'ramazon2027_meals'
 };
 
 // ============================================================
@@ -105,7 +106,8 @@ const state = {
   mathAnswer: 0,
   wakeLock: null,
   compassActive: false,
-  gpsCoords: null
+  gpsCoords: null,
+  meals: loadJSON(STORAGE_KEYS.meals, { people: 1, budget: 'standard', days: [] })
 };
 
 function loadJSON(key, fallback) {
@@ -291,7 +293,14 @@ const el = {
   mathForm: document.getElementById('mathForm'),
   mathAnswerInput: document.getElementById('mathAnswerInput'),
   mathError: document.getElementById('mathError'),
-  toast: document.getElementById('toast')
+  toast: document.getElementById('toast'),
+  regenMealsBtn: document.getElementById('regenMealsBtn'),
+  mealPeopleSelect: document.getElementById('mealPeopleSelect'),
+  mealBudgetSelect: document.getElementById('mealBudgetSelect'),
+  mealsTotalCost: document.getElementById('mealsTotalCost'),
+  mealsAvgCost: document.getElementById('mealsAvgCost'),
+  mealsAvgKcal: document.getElementById('mealsAvgKcal'),
+  mealsPlanList: document.getElementById('mealsPlanList')
 };
 
 // ============================================================
@@ -1111,6 +1120,141 @@ function initNavigation() {
 }
 
 // ============================================================
+// 16b. 30-DAY RANDOM MEAL PLANNER (COST, CALORIES & TIPS)
+// ============================================================
+const SUHOOR_MEALS = [
+  { name: '2 ta qaynatilgan tuxum, pishloq, qora non va choy', kcal: 460, cost: 18000, tip: 'Oqsilga boy, uzoq to‘q tutadi' },
+  { name: "Suli bo'tqasi (ovsyanka), asal, yong'oq va banan", kcal: 510, cost: 22000, tip: 'Sekin hazm bo‘ladi, energiya beradi' },
+  { name: 'Tvorog, smetana, mayiz va 3 dona xurmo', kcal: 440, cost: 24000, tip: 'Kalsiy va foydali yog‘lar manbai' },
+  { name: "Grechka, qaynatilgan tovuq filesi va bodring salati", kcal: 540, cost: 28000, tip: 'Kuchli oqsil va temir moddasi' },
+  { name: 'Sutli guruch bo‘tqasi, sariyog‘ va olma', kcal: 490, cost: 19000, tip: 'Yengil va oshqozonga qulay' },
+  { name: "Sabzavotli omlet, zaytun va ko'katli non", kcal: 470, cost: 21000, tip: 'Vitamin va oqsil muvozanati' },
+  { name: "Yengil mastava va bir kosa qatiq", kcal: 520, cost: 25000, tip: 'Suv va tuz balansini saqlaydi' },
+  { name: 'Bodom, xurmo, qatiq va bug‘doy non', kcal: 430, cost: 23000, tip: 'Tez tayyorlanadigan foydali saharlik' }
+];
+
+const IFTAR_MEALS = [
+  { name: "Osh (palov) va achichuk salat (xurmo + suv bilan)", kcal: 820, cost: 42000, tip: 'Me’yorda yeyish tavsiya etiladi' },
+  { name: "Mol go'shtli sho'rva, ko'katlar va non", kcal: 640, cost: 38000, tip: 'Iftorlik uchun eng yengil va foydali taom' },
+  { name: 'Manti (qovoq/go‘sht) va qatiq', kcal: 760, cost: 36000, tip: 'Bug‘da pishgan, oshqozonga yengil' },
+  { name: 'Sabzavotli dimlama va barra salat', kcal: 690, cost: 39000, tip: 'Vitaminlarga boy to‘yimli taom' },
+  { name: "Tovuq shashlik, grechka va pomidor-bodring", kcal: 650, cost: 40000, tip: 'Yog‘siz oqsil va sabzavotlar' },
+  { name: "Uyg'ur lag'mon (suyuq) va qatiq", kcal: 730, cost: 37000, tip: 'Suyuqlik va quvvatni tiklaydi' },
+  { name: 'Chuchvara sho‘rva va smetana', kcal: 620, cost: 32000, tip: 'Issiq va yengil hazm bo‘ladi' },
+  { name: 'Tandir somsa (2 dona) va pomidor sho‘rva', kcal: 710, cost: 30000, tip: 'Tejamkor va to‘yimli iftorlik' },
+  { name: 'Dimlangan baliq, guruch va limonli salat', kcal: 610, cost: 46000, tip: 'Omega-3 va yengil oqsil' },
+  { name: 'Qozon kabob (yengil porsiya) va sabzavot', kcal: 840, cost: 48000, tip: 'To‘kin dasturxon uchun' }
+];
+
+function formatUzs(amount) {
+  return `${Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
+}
+
+function getBudgetMultiplier(budget) {
+  if (budget === 'economy') return 0.78;
+  if (budget === 'rich') return 1.35;
+  return 1;
+}
+
+function generate30DayMeals() {
+  const days = [];
+  for (let d = 1; d <= 30; d += 1) {
+    const sIdx = Math.floor(Math.random() * SUHOOR_MEALS.length);
+    const iIdx = Math.floor(Math.random() * IFTAR_MEALS.length);
+    days.push({ day: d, sIdx, iIdx });
+  }
+  state.meals.days = days;
+  saveJSON(STORAGE_KEYS.meals, state.meals);
+}
+
+function renderMealsPlan() {
+  if (!el.mealsPlanList) return;
+  if (!Array.isArray(state.meals.days) || state.meals.days.length !== 30) {
+    generate30DayMeals();
+  }
+
+  const people = Number(state.meals.people) || 1;
+  const budget = state.meals.budget || 'standard';
+  const mult = getBudgetMultiplier(budget);
+
+  if (el.mealPeopleSelect) el.mealPeopleSelect.value = String(people);
+  if (el.mealBudgetSelect) el.mealBudgetSelect.value = budget;
+
+  let totalCost30 = 0;
+  let totalKcal30 = 0;
+  el.mealsPlanList.innerHTML = '';
+
+  state.meals.days.forEach((item) => {
+    const suhoor = SUHOOR_MEALS[item.sIdx % SUHOOR_MEALS.length];
+    const iftar = IFTAR_MEALS[item.iIdx % IFTAR_MEALS.length];
+
+    const sCost = suhoor.cost * people * mult;
+    const iCost = iftar.cost * people * mult;
+    const dayCost = sCost + iCost;
+    const dayKcal = suhoor.kcal + iftar.kcal;
+
+    totalCost30 += dayCost;
+    totalKcal30 += dayKcal;
+
+    const card = document.createElement('div');
+    card.className = 'meal-day-card';
+    card.innerHTML = `
+      <div class="meal-day-head">
+        <span class="meal-day-title">${item.day}-kun</span>
+        <span class="meal-day-totals">🔥 ${dayKcal} kcal • 💰 ${formatUzs(dayCost)}</span>
+      </div>
+      <div class="meal-row">
+        <div class="meal-row-left">
+          <span>🌅 <strong>Saharlik:</strong> ${suhoor.name}</span>
+          <span class="meal-row-meta">${suhoor.kcal} kcal/kishi • ${suhoor.tip}</span>
+        </div>
+        <span class="meal-row-price">${formatUzs(sCost)}</span>
+      </div>
+      <div class="meal-row">
+        <div class="meal-row-left">
+          <span>🌇 <strong>Iftorlik:</strong> ${iftar.name}</span>
+          <span class="meal-row-meta">${iftar.kcal} kcal/kishi • ${iftar.tip}</span>
+        </div>
+        <span class="meal-row-price">${formatUzs(iCost)}</span>
+      </div>
+    `;
+    el.mealsPlanList.appendChild(card);
+  });
+
+  el.mealsTotalCost.textContent = formatUzs(totalCost30);
+  el.mealsAvgCost.textContent = formatUzs(totalCost30 / 30);
+  el.mealsAvgKcal.textContent = `${Math.round(totalKcal30 / 30)} kcal`;
+}
+
+function initMealsPlanner() {
+  renderMealsPlan();
+
+  if (el.regenMealsBtn) {
+    el.regenMealsBtn.addEventListener('click', () => {
+      generate30DayMeals();
+      renderMealsPlan();
+      showToast('30 kunlik yangi random ovqatlar rejasi tuzildi!');
+    });
+  }
+
+  if (el.mealPeopleSelect) {
+    el.mealPeopleSelect.addEventListener('change', (e) => {
+      state.meals.people = Number(e.target.value) || 1;
+      saveJSON(STORAGE_KEYS.meals, state.meals);
+      renderMealsPlan();
+    });
+  }
+
+  if (el.mealBudgetSelect) {
+    el.mealBudgetSelect.addEventListener('change', (e) => {
+      state.meals.budget = e.target.value || 'standard';
+      saveJSON(STORAGE_KEYS.meals, state.meals);
+      renderMealsPlan();
+    });
+  }
+}
+
+// ============================================================
 // 17. RENDER ALL & INIT
 // ============================================================
 function renderAll() {
@@ -1128,6 +1272,7 @@ function init() {
   initTasbih();
   initDuasCopy();
   initQiblaControls();
+  initMealsPlanner();
 
   el.shareBtn.addEventListener('click', shareTodayTimes);
   el.shareHeroBtn.addEventListener('click', shareTodayTimes);

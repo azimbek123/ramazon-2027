@@ -385,6 +385,74 @@
           <p class="muted center-text">Zikr qilish uchun doirani bosing (tebranish yoqilgan)</p>
         </article>
       </section>
+
+      <!-- TAB 6: 30 KUNLIK OVQATLAR REJIMI -->
+      <section id="tab-meals" class="tab-panel" aria-labelledby="nav-meals">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>30 kunlik Ramazon ovqatlar rejimi</h2>
+              <p class="card-desc">Saharlik va iftorlik uchun random menyu, xarajat va kaloriya</p>
+            </div>
+            <button id="regenMealsBtn" class="btn btn-gold" type="button">🎲 Random tuzish</button>
+          </div>
+
+          <div class="meal-controls-grid">
+            <div class="control-group">
+              <label for="mealPeopleSelect">Necha kishi uchun:</label>
+              <select id="mealPeopleSelect" class="form-select">
+                <option value="1" selected>1 kishi</option>
+                <option value="2">2 kishi</option>
+                <option value="3">3 kishi</option>
+                <option value="4">4 kishi</option>
+                <option value="5">5 kishi</option>
+                <option value="6">6 kishi</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="mealBudgetSelect">Byudjet darajasi:</label>
+              <select id="mealBudgetSelect" class="form-select">
+                <option value="economy">Tejamkor</option>
+                <option value="standard" selected>O'rtacha</option>
+                <option value="rich">To'kin</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="meal-summary-grid">
+            <div class="summary-stat">
+              <span class="muted">30 kunlik jami xarajat</span>
+              <strong id="mealsTotalCost" class="gold-text">0 so'm</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="muted">Kunlik o'rtacha xarajat</span>
+              <strong id="mealsAvgCost">0 so'm</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="muted">Kunlik o'rtacha kaloriya</span>
+              <strong id="mealsAvgKcal" class="gold-text">0 kcal</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="muted">Suv me'yori (kuniga)</span>
+              <strong>2.2 litr (8-9 stakan)</strong>
+            </div>
+          </div>
+
+          <p class="meal-tip-banner">
+            💡 <strong>Maslahat:</strong> Iftorni 2-3 dona xurmo va iliq suv bilan oching. Suvni iftorlikdan saharlikgacha bo'lib-bo'lib iching.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>30 kunlik jadval</h2>
+              <p class="card-desc">Har bir kun uchun saharlik, iftorlik, kaloriya va narx</p>
+            </div>
+          </div>
+          <div id="mealsPlanList" class="meals-plan-list"></div>
+        </article>
+      </section>
     </main>
 
     <!-- Bottom Navigation Bar -->
@@ -425,6 +493,14 @@
           <circle cx="12" cy="12" r="3" />
         </svg>
         <span>Tasbeh</span>
+      </button>
+      <button id="nav-meals" class="nav-item" type="button" data-tab="tab-meals">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+          <path d="M7 2v20" />
+          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+        <span>Ovqatlar</span>
       </button>
     </nav>
   </div>

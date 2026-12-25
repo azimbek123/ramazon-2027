@@ -252,9 +252,9 @@ const MAIN_KEYBOARD = {
     [{ text: '📅 Bugungi vaqtlar' }, { text: '⏰ Saharlik budilnigi' }],
     [{ text: '🕌 5 mahal namoz' }, { text: '📆 Taqvim va kundalik' }],
     [{ text: '✅ Kunlik maqsadlar' }, { text: '📿 Tasbeh' }],
-    [{ text: '🤲 Duolar' }, { text: '📍 Shahar tanlash' }],
-    [{ text: '📡 GPS bilan aniqlash', request_location: true }, { text: '🧭 Qibla' }],
-    [{ text: '📤 Ulashish' }]
+    [{ text: '🤲 Duolar' }, { text: '🍽️ Ovqatlar rejimi' }],
+    [{ text: '📍 Shahar tanlash' }, { text: '📡 GPS bilan aniqlash', request_location: true }],
+    [{ text: '🧭 Qibla' }, { text: '📤 Ulashish' }]
   ],
   resize_keyboard: true
 };
@@ -503,6 +503,88 @@ function buildTasbihView(user) {
   return { text, keyboard };
 }
 
+const SUHOOR_MEALS = [
+  { name: '2 ta tuxum, pishloq, qora non va choy', kcal: 460, cost: 18000 },
+  { name: "Suli bo'tqasi (ovsyanka), asal va yong'oq", kcal: 510, cost: 22000 },
+  { name: 'Tvorog, smetana, mayiz va 3 ta xurmo', kcal: 440, cost: 24000 },
+  { name: 'Grechka, tovuq filesi va bodring salati', kcal: 540, cost: 28000 },
+  { name: 'Sutli guruch bo‘tqasi, sariyog‘ va olma', kcal: 490, cost: 19000 },
+  { name: 'Sabzavotli omlet, zaytun va non', kcal: 470, cost: 21000 },
+  { name: 'Yengil mastava va bir kosa qatiq', kcal: 520, cost: 25000 }
+];
+
+const IFTAR_MEALS = [
+  { name: 'Osh (palov) va achichuk salat', kcal: 820, cost: 42000 },
+  { name: "Mol go'shtli sho'rva va ko'katlar", kcal: 640, cost: 38000 },
+  { name: 'Manti va qatiq', kcal: 760, cost: 36000 },
+  { name: 'Sabzavotli dimlama va barra salat', kcal: 690, cost: 39000 },
+  { name: 'Tovuq shashlik, grechka va salat', kcal: 650, cost: 40000 },
+  { name: "Uyg'ur lag'mon va qatiq", kcal: 730, cost: 37000 },
+  { name: 'Chuchvara sho‘rva va smetana', kcal: 620, cost: 32000 },
+  { name: 'Tandir somsa (2 ta) va pomidor sho‘rva', kcal: 710, cost: 30000 },
+  { name: 'Dimlangan baliq, guruch va salat', kcal: 610, cost: 46000 }
+];
+
+function formatUzs(n) {
+  return `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
+}
+
+function ensureUserMealPlan(user, forceRegen = false) {
+  if (!forceRegen && Array.isArray(user.mealPlan) && user.mealPlan.length === 30) return;
+  user.mealPlan = Array.from({ length: 30 }, (_, i) => ({
+    day: i + 1,
+    sIdx: Math.floor(Math.random() * SUHOOR_MEALS.length),
+    iIdx: Math.floor(Math.random() * IFTAR_MEALS.length)
+  }));
+  saveDb();
+}
+
+function buildMealsView(user, page = 0) {
+  ensureUserMealPlan(user, false);
+  const pageSize = 5;
+  const start = page * pageSize;
+  const slice = user.mealPlan.slice(start, start + pageSize);
+
+  let totalCost30 = 0;
+  let totalKcal30 = 0;
+  user.mealPlan.forEach((m) => {
+    const s = SUHOOR_MEALS[m.sIdx % SUHOOR_MEALS.length];
+    const i = IFTAR_MEALS[m.iIdx % IFTAR_MEALS.length];
+    totalCost30 += s.cost + i.cost;
+    totalKcal30 += s.kcal + i.kcal;
+  });
+
+  const lines = slice
+    .map((m) => {
+      const s = SUHOOR_MEALS[m.sIdx % SUHOOR_MEALS.length];
+      const i = IFTAR_MEALS[m.iIdx % IFTAR_MEALS.length];
+      return [
+        `<b>${m.day}-kun</b> (🔥 ${s.kcal + i.kcal} kcal | 💰 ${formatUzs(s.cost + i.cost)})`,
+        `  🌅 Saharlik: ${s.name}`,
+        `  🌇 Iftorlik: ${i.name}`
+      ].join('\n');
+    })
+    .join('\n\n');
+
+  const text = [
+    `🍽️ <b>30 kunlik Ramazon ovqatlar rejimi (1 kishi)</b>`,
+    `💰 30 kunlik jami xarajat: <b>${formatUzs(totalCost30)}</b>`,
+    `🔥 Kunlik o'rtacha: <b>${Math.round(totalKcal30 / 30)} kcal</b> | 💧 Suv: <b>2.2 litr</b>`,
+    '',
+    lines
+  ].join('\n');
+
+  const navRow = [];
+  if (page > 0) navRow.push({ text: '⬅️ Oldingi', callback_data: `meals:page:${page - 1}` });
+  if (start + pageSize < 30) navRow.push({ text: 'Keyingi ➡️', callback_data: `meals:page:${page + 1}` });
+
+  const inline_keyboard = [];
+  if (navRow.length) inline_keyboard.push(navRow);
+  inline_keyboard.push([{ text: '🎲 Yangi random reja tuzish', callback_data: 'meals:regen' }]);
+
+  return { text, keyboard: { inline_keyboard } };
+}
+
 function buildDuasText() {
   return [
     `🤲 <b>Saharlik (Og'iz yopish) duosi:</b>`,
@@ -654,6 +736,14 @@ async function handleMessage(msg) {
     });
   } else if (text === '📿 Tasbeh' || text === '/tasbih') {
     const view = buildTasbihView(user);
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: view.text,
+      parse_mode: 'HTML',
+      reply_markup: view.keyboard
+    });
+  } else if (text === '🍽️ Ovqatlar rejimi' || text === '/meals') {
+    const view = buildMealsView(user, 0);
     await tg('sendMessage', {
       chat_id: chatId,
       text: view.text,
@@ -850,6 +940,27 @@ async function handleCallback(cb) {
     saveDb();
     const view = buildTasbihView(user);
     await tg('answerCallbackQuery', { callback_query_id: cb.id });
+    await tg('editMessageText', {
+      chat_id: chatId,
+      message_id: messageId,
+      text: view.text,
+      parse_mode: 'HTML',
+      reply_markup: view.keyboard
+    });
+    return;
+  }
+
+  if (data.startsWith('meals:')) {
+    const parts = data.split(':');
+    let page = 0;
+    if (parts[1] === 'regen') {
+      ensureUserMealPlan(user, true);
+      await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Yangi 30 kunlik reja tuzildi!' });
+    } else {
+      page = Number(parts[2]) || 0;
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+    }
+    const view = buildMealsView(user, page);
     await tg('editMessageText', {
       chat_id: chatId,
       message_id: messageId,
