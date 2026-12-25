@@ -679,6 +679,10 @@ body {
   font-style: italic;
 }
 
+.future-locked {
+  opacity: 0.65;
+}
+
 /* Qibla Compass */
 .compass-wrapper {
   display: flex;

@@ -663,13 +663,18 @@ function populateScheduleTable(tbodyEl, summaryBadgeEl) {
 
     let statusCellHtml = '<span class="prep-label">Tayyorgarlik</span>';
     if (entry.day !== null) {
-      const fasted = Boolean(state.fasting[entry.date]);
-      if (fasted) fastedTotal += 1;
-      statusCellHtml = `
-        <button type="button" class="fast-toggle-btn ${fasted ? 'fasted' : ''}" data-date="${entry.date}">
-          ${fasted ? 'Tutdim ✓' : "Qazo / Yo'q"}
-        </button>
-      `;
+      const isFuture = entry.date > todayStr;
+      if (isFuture) {
+        statusCellHtml = '<span class="prep-label future-locked">Kutilmoqda</span>';
+      } else {
+        const fasted = Boolean(state.fasting[entry.date]);
+        if (fasted) fastedTotal += 1;
+        statusCellHtml = `
+          <button type="button" class="fast-toggle-btn ${fasted ? 'fasted' : ''}" data-date="${entry.date}">
+            ${fasted ? 'Tutdim ✓' : "Qazo / Yo'q"}
+          </button>
+        `;
+      }
     }
 
     tr.innerHTML = `
@@ -702,9 +707,10 @@ function renderScheduleTable() {
 }
 
 // ============================================================
-// 13. QIBLA COMPASS (DeviceOrientationEvent + Manual Fallback)
+// 13. QIBLA COMPASS (Auto-Start + Absolute Sensor + Manual)
 // ============================================================
 let currentHeading = 0;
+let dialRotation = 0;
 let hasAbsoluteReading = false;
 let sensorReceivedData = false;
 let wasAligned = false;
@@ -740,12 +746,18 @@ function updateQiblaTargetDisplay() {
 }
 
 function updateCompassUI(heading, fromSensor = true) {
-  currentHeading = ((heading % 360) + 360) % 360;
-  const rounded = Math.round(currentHeading);
+  const normalized = ((heading % 360) + 360) % 360;
+  // Shortest-angle continuous rotation to avoid 359->0 spin
+  const targetDial = -normalized;
+  let delta = ((targetDial - dialRotation + 540) % 360) - 180;
+  dialRotation += delta;
+
+  currentHeading = normalized;
+  const rounded = Math.round(normalized) % 360;
   const qiblaDeg = getCityQiblaBearing(state.city);
 
   el.deviceHeadingText.textContent = `${rounded}° (${getCardinalUz(rounded)})`;
-  el.compassDial.style.transform = `rotate(${-currentHeading}deg)`;
+  el.compassDial.style.transform = `rotate(${dialRotation}deg)`;
   if (el.manualHeadingSlider && fromSensor) {
     el.manualHeadingSlider.value = String(rounded);
   }
@@ -765,28 +777,70 @@ function updateCompassUI(heading, fromSensor = true) {
   wasAligned = aligned;
 }
 
+function getScreenAngle() {
+  if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+    return window.screen.orientation.angle;
+  }
+  if (typeof window.orientation === 'number') return window.orientation;
+  return 0;
+}
+
 function handleOrientation(event, isAbsolute = false) {
   let heading = null;
-  if (typeof event.webkitCompassHeading === 'number') {
+  if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
     heading = event.webkitCompassHeading;
   } else if (typeof event.alpha === 'number') {
     if (!isAbsolute && hasAbsoluteReading) return;
-    heading = (360 - event.alpha) % 360;
+    heading = (360 - event.alpha + getScreenAngle()) % 360;
   }
 
   if (heading === null || Number.isNaN(heading)) return;
   if (isAbsolute || event.absolute === true) hasAbsoluteReading = true;
   sensorReceivedData = true;
+  if (el.compassPermBtn) {
+    el.compassPermBtn.textContent = 'Kompas faol ✅';
+    el.compassPermBtn.disabled = true;
+  }
   updateCompassUI(heading, true);
 }
 
-async function enableCompass() {
-  if (typeof DeviceOrientationEvent === 'undefined') {
+function startAbsoluteOrientationSensor() {
+  if (typeof window.AbsoluteOrientationSensor === 'undefined') return false;
+  try {
+    const sensor = new window.AbsoluteOrientationSensor({ frequency: 30, referenceFrame: 'device' });
+    sensor.addEventListener('reading', () => {
+      const [x, y, z, w] = sensor.quaternion;
+      const siny = 2 * (w * z + x * y);
+      const cosy = 1 - 2 * (y * y + z * z);
+      const yawDeg = (Math.atan2(siny, cosy) * 180) / Math.PI;
+      const heading = (360 - yawDeg + getScreenAngle()) % 360;
+      hasAbsoluteReading = true;
+      sensorReceivedData = true;
+      if (el.compassPermBtn) {
+        el.compassPermBtn.textContent = 'Kompas faol ✅';
+        el.compassPermBtn.disabled = true;
+      }
+      updateCompassUI(heading, true);
+    });
+    sensor.addEventListener('error', () => {});
+    sensor.start();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function enableCompass(isAuto = false) {
+  if (typeof DeviceOrientationEvent === 'undefined' && typeof window.AbsoluteOrientationSensor === 'undefined') {
     el.qiblaStatusText.textContent = "Qurilmada kompas sensori topilmadi. Yuqoridagi slayderdan foydalaning.";
     return;
   }
 
-  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    if (isAuto) {
+      el.qiblaStatusText.textContent = "iPhone/iOS da kompasni yoqish uchun tugmani bosing.";
+      return;
+    }
     try {
       const perm = await DeviceOrientationEvent.requestPermission();
       if (perm !== 'granted') {
@@ -800,14 +854,16 @@ async function enableCompass() {
   }
 
   if (!state.compassActive) {
+    startAbsoluteOrientationSensor();
     window.addEventListener('deviceorientationabsolute', (e) => handleOrientation(e, true), true);
     window.addEventListener('deviceorientation', (e) => handleOrientation(e, false), true);
     state.compassActive = true;
-    el.compassPermBtn.textContent = 'Kompas sensori tinglanmoqda...';
+    el.compassPermBtn.textContent = 'Kompas sensori tekshirilmoqda...';
 
     setTimeout(() => {
       if (sensorReceivedData) {
-        el.compassPermBtn.textContent = 'Kompas faol';
+        el.compassPermBtn.textContent = 'Kompas faol ✅';
+        el.compassPermBtn.disabled = true;
       } else {
         el.compassPermBtn.textContent = "Sensor topilmadi (slayderdan foydalaning)";
         el.qiblaStatusText.textContent =
@@ -832,6 +888,9 @@ function initQiblaControls() {
       updateCompassUI(0, false);
     });
   }
+
+  // Auto-start compass on devices that don't require an explicit iOS gesture
+  enableCompass(true);
 }
 
 // ============================================================
@@ -997,7 +1056,7 @@ function init() {
   el.shareHeroBtn.addEventListener('click', shareTodayTimes);
   el.nightModeBtn.addEventListener('click', enterNightMode);
   el.exitNightModeBtn.addEventListener('click', exitNightMode);
-  el.compassPermBtn.addEventListener('click', enableCompass);
+  el.compassPermBtn.addEventListener('click', () => enableCompass(false));
 
   renderAll();
   setInterval(updateClockAndCountdown, 1000);

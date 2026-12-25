@@ -375,9 +375,10 @@ function buildCalendarView(user, page = 0) {
   const pageSize = 10;
   const start = page * pageSize;
   const slice = RAMADAN_SCHEDULE.slice(start, start + pageSize);
+  const todayStr = getTashkentNow().dateStr;
   let fastedTotal = 0;
   RAMADAN_SCHEDULE.forEach((r) => {
-    if (r.day !== null && user.fasting[r.date]) fastedTotal += 1;
+    if (r.day !== null && r.date <= todayStr && user.fasting[r.date]) fastedTotal += 1;
   });
 
   const rowsText = slice
@@ -386,8 +387,14 @@ function buildCalendarView(user, page = 0) {
       const isFri = adj.weekday === 'Juma';
       const friMark = isFri ? '🌟 ' : '';
       const dayLbl = adj.day !== null ? `${adj.day}-kun` : 'Tayyor.';
-      const status =
-        adj.day === null ? '—' : user.fasting[adj.date] ? '✅ Tutdim' : '⬜ Qazo/Yo‘q';
+      let status = '—';
+      if (adj.day !== null) {
+        if (adj.date > todayStr) {
+          status = '⏳ Kutilmoqda';
+        } else {
+          status = user.fasting[adj.date] ? '✅ Tutdim' : '⬜ Qazo/Yo‘q';
+        }
+      }
       return `${friMark}<b>${dayLbl}</b> (${adj.date.slice(5)}, ${adj.weekday}) | 🌅 ${adj.suhoor} | 🌇 ${adj.iftar} | ${status}`;
     })
     .join('\n');
@@ -401,9 +408,9 @@ function buildCalendarView(user, page = 0) {
   ].join('\n');
 
   const inlineRows = [];
-  // Toggle buttons for Ramadan days in this page
+  // Toggle buttons only for today or past Ramadan days
   const dayBtns = slice
-    .filter((r) => r.day !== null)
+    .filter((r) => r.day !== null && r.date <= todayStr)
     .map((r) => ({
       text: `${user.fasting[r.date] ? '✅' : '⬜'} ${r.day}-kun`,
       callback_data: `fast:${r.date}:${page}`
@@ -726,6 +733,15 @@ async function handleCallback(cb) {
 
   if (data.startsWith('fast:')) {
     const [, dateStr, pageStr] = data.split(':');
+    const todayStr = getTashkentNow().dateStr;
+    if (dateStr > todayStr) {
+      await tg('answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: "Hali bu kun kelmadi! Oldindan belgilash mumkin emas.",
+        show_alert: true
+      });
+      return;
+    }
     user.fasting[dateStr] = !user.fasting[dateStr];
     saveDb();
     const view = buildCalendarView(user, Number(pageStr) || 0);
