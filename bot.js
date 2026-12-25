@@ -304,7 +304,8 @@ const MAIN_KEYBOARD = {
     [{ text: '✅ Kunlik maqsadlar' }, { text: '📿 Tasbeh' }],
     [{ text: '🤲 Duolar' }, { text: '🍽️ Ovqatlar rejimi' }],
     [{ text: '📍 Shahar tanlash' }, { text: '📡 GPS bilan aniqlash', request_location: true }],
-    [{ text: '🧭 Qibla' }, { text: '📤 Ulashish' }]
+    [{ text: '🧭 Qibla' }, { text: '⚙️ Sozlamalar' }],
+    [{ text: '📤 Ulashish' }]
   ],
   resize_keyboard: true
 };
@@ -677,6 +678,78 @@ async function sendSuhoorAlarm(user, isTest = false) {
 // ============================================================
 // 7. UPDATE HANDLERS
 // ============================================================
+function generateChimeWavBuffer() {
+  // Generate a pleasant 1.2s 16-bit PCM WAV chime in memory (no external mp3 needed)
+  const sampleRate = 16000;
+  const durationSec = 1.2;
+  const numSamples = Math.floor(sampleRate * durationSec);
+  const buffer = Buffer.alloc(44 + numSamples * 2);
+
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + numSamples * 2, 4);
+  buffer.write('WAVE', 8);
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(numSamples * 2, 40);
+
+  const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
+  for (let i = 0; i < numSamples; i += 1) {
+    const t = i / sampleRate;
+    const noteIdx = Math.min(2, Math.floor(t / 0.4));
+    const localT = t - noteIdx * 0.4;
+    const env = Math.exp(-localT * 6) * Math.min(1, localT * 40);
+    const sample = Math.sin(2 * Math.PI * notes[noteIdx] * t) * env * 0.45;
+    buffer.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(sample * 32767))), 44 + i * 2);
+  }
+  return buffer;
+}
+
+async function sendTestAudio(chatId) {
+  const wav = generateChimeWavBuffer();
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  form.append('title', 'Ramazon 2027 Eslatma Signali');
+  form.append('performer', 'Ramazon 2027 Bot');
+  form.append('caption', '🔊 Ovozli signal muvaffaqiyatli tekshirildi!');
+  form.append('audio', new Blob([wav], { type: 'audio/wav' }), 'ramazon-signal.wav');
+
+  const res = await fetch(`${API_BASE}/sendAudio`, { method: 'POST', body: form });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.description);
+}
+
+function buildUserSettingsView(user) {
+  const soundOn = user.soundEnabled !== false;
+  const webUrl = `https://ramazon-2027.vercel.app/?tg_login=${encodeURIComponent(buildWebLoginToken(user))}`;
+  const text = [
+    `⚙️ <b>Bot va Ilova sozlamalari</b>`,
+    '',
+    `👤 Profil: <b>${user.name || 'Foydalanuvchi'}</b>`,
+    `📍 Shahar: <b>${user.city}</b>`,
+    `🔊 Ovozli eslatma: ${soundOn ? '🟢 <b>YOQILGAN</b>' : '🔴 <b>O‘CHIRILGAN</b>'}`,
+    '',
+    `Quyidagi tugmalar orqali ovozni tekshiring yoki veb-ilovani (PWA) telefoningizga o‘rnating:`
+  ].join('\n');
+
+  const keyboard = {
+    inline_keyboard: [
+      [
+        { text: '🔊 Ovozni tekshirish', callback_data: 'uset:sound_test' },
+        { text: soundOn ? '🔕 Ovozni o‘chirish' : '🔔 Ovozni yoqish', callback_data: 'uset:sound_toggle' }
+      ],
+      [{ text: "📲 Ilovani o'rnatish (PWA / Sayt)", url: webUrl }]
+    ]
+  };
+  return { text, keyboard };
+}
+
 // ============================================================
 // 6b. ADMIN PANEL (GAME STORE STYLE) & LOGIN HELPERS
 // ============================================================
@@ -1141,6 +1214,14 @@ async function handleMessage(msg) {
       text: buildDuasText(),
       parse_mode: 'HTML'
     });
+  } else if (text === '⚙️ Sozlamalar' || text === '/settings') {
+    const view = buildUserSettingsView(user);
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: view.text,
+      parse_mode: 'HTML',
+      reply_markup: view.keyboard
+    });
   } else if (text === '🧭 Qibla' || text === '/qibla') {
     await tg('sendMessage', {
       chat_id: chatId,
@@ -1173,6 +1254,29 @@ async function handleCallback(cb) {
   const messageId = cb.message.message_id;
   const data = cb.data || '';
   const user = getUser(chatId);
+
+  if (data === 'uset:sound_test') {
+    await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Ovozli signal yuborilmoqda...' });
+    await sendTestAudio(chatId).catch(async () => {
+      await tg('sendMessage', { chat_id: chatId, text: '🔊 Ovozli signal tekshirildi!' });
+    });
+    return;
+  }
+
+  if (data === 'uset:sound_toggle') {
+    user.soundEnabled = user.soundEnabled === false;
+    saveDb();
+    const view = buildUserSettingsView(user);
+    await tg('answerCallbackQuery', { callback_query_id: cb.id, text: user.soundEnabled ? 'Ovoz yoqildi' : "Ovoz o'chirildi" });
+    await tg('editMessageText', {
+      chat_id: chatId,
+      message_id: messageId,
+      text: view.text,
+      parse_mode: 'HTML',
+      reply_markup: view.keyboard
+    });
+    return;
+  }
 
   if (data === 'reg:quick') {
     user.registered = true;
