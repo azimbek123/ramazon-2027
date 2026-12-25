@@ -111,7 +111,14 @@ const state = {
   gpsCoords: null,
   meals: loadJSON(STORAGE_KEYS.meals, { people: 1, budget: 'standard', days: [] }),
   settings: loadJSON(STORAGE_KEYS.settings, { largeFont: false, soundEnabled: true, testFeb8: false }),
-  tgProfile: loadJSON(STORAGE_KEYS.tgProfile, null),
+  tgProfile: (() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.tgProfile);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })(),
   deferredInstallPrompt: null,
   pendingLoginCode: null
 };

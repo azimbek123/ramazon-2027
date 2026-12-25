@@ -1,10 +1,10 @@
-const CACHE_NAME = 'ramazon-2027-v5';
+const CACHE_NAME = 'ramazon-2027-v6';
 const ASSETS = [
   './',
   './index.html',
-  './style.css',
-  './app.js',
-  './manifest.json',
+  './style.css?v=6',
+  './app.js?v=6',
+  './manifest.json?v=6',
   './logo.png'
 ];
 
