@@ -96,14 +96,24 @@ const DAILY_GOALS = [
 // ============================================================
 // 3. PERSISTENT USER STORE
 // ============================================================
-let db = { users: {} };
+let db = {
+  users: {},
+  settings: {
+    adminId: process.env.ADMIN_ID || '',
+    testFeb8: false,
+    botEnabled: true,
+    requiredChannel: ''
+  }
+};
 try {
   if (fs.existsSync(DATA_FILE)) {
-    db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    if (!db.users) db.users = {};
+    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    db.users = parsed.users || {};
+    db.settings = { ...db.settings, ...(parsed.settings || {}) };
+    if (process.env.ADMIN_ID) db.settings.adminId = String(process.env.ADMIN_ID);
   }
 } catch {
-  db = { users: {} };
+  // fallback defaults
 }
 
 function saveDb() {
@@ -114,11 +124,20 @@ function saveDb() {
   }
 }
 
+function isAdmin(chatId) {
+  return Boolean(db.settings.adminId && String(chatId) === String(db.settings.adminId));
+}
+
 function getUser(chatId) {
   const id = String(chatId);
   if (!db.users[id]) {
     db.users[id] = {
       chatId: id,
+      name: '',
+      username: '',
+      phone: '',
+      registered: false,
+      lastActiveDate: '',
       city: 'Toshkent',
       alarm: { enabled: true, offset: 30 },
       prayers: { bomdod: true, peshin: false, asr: false, shom: true, xufton: false },
@@ -126,6 +145,7 @@ function getUser(chatId) {
       goals: {},
       tasbih: { count: 0, target: 33, laps: 0, total: 0 },
       pendingMath: null,
+      adminAction: null,
       lastNotified: {}
     };
     saveDb();
@@ -145,6 +165,19 @@ function getTashkentNow() {
   const nowUtcMs = Date.now();
   const tashkentMs = nowUtcMs + 5 * 3600 * 1000;
   const d = new Date(tashkentMs);
+  if (db.settings && db.settings.testFeb8) {
+    return {
+      year: 2027,
+      month: 2,
+      day: 8,
+      hours: d.getUTCHours(),
+      minutes: d.getUTCMinutes(),
+      seconds: d.getUTCSeconds(),
+      dateStr: '2027-02-08',
+      hhmm: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
+      hhmmss: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`
+    };
+  }
   return {
     year: d.getUTCFullYear(),
     month: d.getUTCMonth() + 1,
@@ -156,6 +189,23 @@ function getTashkentNow() {
     hhmm: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
     hhmmss: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`
   };
+}
+
+function getRamadanBannerLine(now, entry) {
+  const startMs = Date.UTC(2027, 1, 8);
+  const nowMs = Date.UTC(now.year, now.month - 1, now.day);
+  const daysUntil = Math.ceil((startMs - nowMs) / 86400000);
+  if (now.dateStr === '2027-02-08') {
+    const tag = db.settings.testFeb8 ? ' [TEST REJIMI]' : '';
+    return `✨ <b>Bugun 08.02 (Dushanba) — Ramazon 1-kuni! (28 kun qoldi)${tag}</b>`;
+  }
+  if (daysUntil > 0) {
+    return `⏳ <b>Ramazon boshlanishiga ${daysUntil} kun qoldi • 08.02 (Dushanba)</b>`;
+  }
+  if (now.dateStr <= '2027-03-08' && entry.day) {
+    return `🌙 <b>Bugun ${now.dateStr.slice(5)} (${entry.weekday}) — Ramazon ${entry.day}-kuni • ${29 - entry.day} kun qoldi</b>`;
+  }
+  return '🎉 <b>Ramazon 2027 yakunlandi — Hayit muborak!</b>';
 }
 
 function parseMinutes(hhmm) {
@@ -303,7 +353,10 @@ function buildTodayMessage(user) {
     .map((p) => `${user.prayers[p.key] ? '🔔' : '🔕'} ${p.name}: <b>${p.time}</b>`)
     .join('\n');
 
+  const bannerLine = getRamadanBannerLine(now, entry);
+
   return [
+    bannerLine,
     `🌙 <b>${dayTitle}</b>`,
     `📍 Shahar: <b>${user.city}</b> | 🗓 ${entry.date} (${entry.weekday})`,
     `🕒 Hozirgi vaqt: <b>${now.hhmm}</b>`,
@@ -624,9 +677,209 @@ async function sendSuhoorAlarm(user, isTest = false) {
 // ============================================================
 // 7. UPDATE HANDLERS
 // ============================================================
+// ============================================================
+// 6b. ADMIN PANEL (GAME STORE STYLE) & LOGIN HELPERS
+// ============================================================
+function buildWebLoginToken(user) {
+  const payload = {
+    id: user.chatId,
+    name: user.name || 'Telegram foydalanuvchisi',
+    username: user.username || '',
+    phone: user.phone || ''
+  };
+  return Buffer.from(unescape(encodeURIComponent(JSON.stringify(payload)))).toString('base64');
+}
+
+function buildAdminMenuView() {
+  const s = db.settings;
+  const totalUsers = Object.keys(db.users).length;
+  const text = [
+    `🎮 <b>ADMIN BOSHQARUV PANELI (Store Style)</b>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `👥 Jami foydalanuvchilar: <b>${totalUsers}</b>`,
+    `🤖 Bot holati: ${s.botEnabled ? '🟢 <b>FAOL</b>' : '🔴 <b>TO‘XTATILGAN</b>'}`,
+    `🗓️ 08.02 Test rejimi: ${s.testFeb8 ? '🟡 <b>YOQILGAN</b>' : '⚪ Real vaqt'}`,
+    `📢 Majburiy kanal: ${s.requiredChannel ? `<b>${s.requiredChannel}</b>` : "Yo'q"}`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `Kerakli bo‘limni tanlang:`
+  ].join('\n');
+
+  const keyboard = {
+    inline_keyboard: [
+      [
+        { text: '📊 Statistika', callback_data: 'admin:stats' },
+        { text: '👥 Foydalanuvchilar', callback_data: 'admin:users:0' }
+      ],
+      [
+        { text: '📢 Xabar tarqatish (Broadcast)', callback_data: 'admin:broadcast' }
+      ],
+      [
+        { text: '🗓️ Sana & Test rejimi', callback_data: 'admin:testmode' },
+        { text: '⚙️ Sozlamalar', callback_data: 'admin:settings' }
+      ]
+    ]
+  };
+  return { text, keyboard };
+}
+
+function buildAdminStatsView() {
+  const all = Object.values(db.users);
+  const today = getTashkentNow().dateStr;
+  const activeToday = all.filter((u) => u.lastActiveDate === today).length;
+  const registered = all.filter((u) => u.registered).length;
+  const activeAlarms = all.filter((u) => u.alarm && u.alarm.enabled).length;
+
+  const text = [
+    `📊 <b>BOT STATISTIKASI</b>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `👥 Jami foydalanuvchilar: <b>${all.length}</b>`,
+    `✅ Ro‘yxatdan o‘tganlar: <b>${registered}</b>`,
+    `⚡ Bugun faol bo‘lganlar: <b>${activeToday}</b>`,
+    `⏰ Faol saharlik budilniklari: <b>${activeAlarms}</b>`
+  ].join('\n');
+
+  return {
+    text,
+    keyboard: { inline_keyboard: [[{ text: '🔙 Bosh menyu', callback_data: 'admin:menu' }]] }
+  };
+}
+
+function buildAdminUsersView(page = 0, query = '') {
+  const all = Object.values(db.users).filter((u) => {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    return (
+      (u.name || '').toLowerCase().includes(q) ||
+      (u.username || '').toLowerCase().includes(q) ||
+      (u.phone || '').toLowerCase().includes(q) ||
+      String(u.chatId).includes(q)
+    );
+  });
+
+  const pageSize = 8;
+  const start = page * pageSize;
+  const slice = all.slice(start, start + pageSize);
+
+  const lines = slice.length
+    ? slice
+        .map((u, idx) => {
+          const uname = u.username ? `@${u.username}` : 'username yo‘q';
+          const status = u.registered ? '✅' : '⏳';
+          return `${start + idx + 1}. ${status} <b>${u.name || 'Nomsiz'}</b> (${uname}) | 📍 ${u.city} | <code>${u.chatId}</code>`;
+        })
+        .join('\n')
+    : 'Foydalanuvchi topilmadi.';
+
+  const text = [
+    `👥 <b>FOYDALANUVCHILAR RO‘YXATI (${all.length} ta)</b>`,
+    query ? `🔍 Qidiruv: <b>${query}</b>` : '',
+    '━━━━━━━━━━━━━━━━━━━━',
+    lines
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const nav = [];
+  if (page > 0) nav.push({ text: '⬅️ Oldingi', callback_data: `admin:users:${page - 1}` });
+  if (start + pageSize < all.length) nav.push({ text: 'Keyingi ➡️', callback_data: `admin:users:${page + 1}` });
+
+  const inline_keyboard = [];
+  if (nav.length) inline_keyboard.push(nav);
+  inline_keyboard.push([
+    { text: '🔍 Qidirish', callback_data: 'admin:search' },
+    { text: '🔙 Bosh menyu', callback_data: 'admin:menu' }
+  ]);
+  return { text, keyboard: { inline_keyboard } };
+}
+
+function buildAdminTestView() {
+  const s = db.settings;
+  const text = [
+    `🗓️ <b>SANA & TEST REJIMI</b>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `08.02 (Dushanba — Ramazon 1-kun) rejimi: ${s.testFeb8 ? '🟢 <b>YOQILGAN</b>' : '🔴 <b>O‘CHIRILGAN</b>'}`,
+    '',
+    `Yoqilganda botdagi barcha vaqtlar va banner darhol <b>08.02.2027 (Dushanba)</b> holatiga o‘tadi.`
+  ].join('\n');
+
+  return {
+    text,
+    keyboard: {
+      inline_keyboard: [
+        [
+          {
+            text: s.testFeb8 ? '🔴 08.02 Test rejimini o‘chirish' : '🟢 08.02 (Dushanba) rejimini yoqish',
+            callback_data: 'admin:toggle_feb8'
+          }
+        ],
+        [{ text: '🔔 Barchaga test xabarnoma yuborish', callback_data: 'admin:test_notif' }],
+        [{ text: '🔙 Bosh menyu', callback_data: 'admin:menu' }]
+      ]
+    }
+  };
+}
+
+function buildAdminSettingsView() {
+  const s = db.settings;
+  const text = [
+    `⚙️ <b>BOT SOZLAMALARI</b>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `🤖 Bot holati: ${s.botEnabled ? '🟢 <b>FAOL</b>' : '🔴 <b>O‘CHIRILGAN</b>'}`,
+    `📢 Majburiy kanal: ${s.requiredChannel ? `<b>${s.requiredChannel}</b>` : "O'rnatilmagan"}`
+  ].join('\n');
+
+  return {
+    text,
+    keyboard: {
+      inline_keyboard: [
+        [
+          {
+            text: s.botEnabled ? '🔴 Botni vaqtincha to‘xtatish' : '🟢 Botni yoqish',
+            callback_data: 'admin:toggle_bot'
+          }
+        ],
+        [{ text: '📢 Majburiy kanalni sozlash', callback_data: 'admin:set_channel' }],
+        [{ text: '🔙 Bosh menyu', callback_data: 'admin:menu' }]
+      ]
+    }
+  };
+}
+
+async function checkChannelMembership(userId) {
+  const ch = db.settings.requiredChannel;
+  if (!ch || isAdmin(userId)) return true;
+  try {
+    const member = await tg('getChatMember', { chat_id: ch, user_id: userId });
+    return ['member', 'administrator', 'creator'].includes(member.status);
+  } catch {
+    return true; // Do not lock out if bot isn't admin in channel
+  }
+}
+
 async function handleMessage(msg) {
   const chatId = msg.chat.id;
   const user = getUser(chatId);
+  const nowInfo = getTashkentNow();
+  user.lastActiveDate = nowInfo.dateStr;
+  if (msg.from) {
+    const fullName = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ');
+    if (fullName) user.name = fullName;
+    if (msg.from.username) user.username = msg.from.username;
+  }
+  saveDb();
+
+  if (msg.contact) {
+    user.phone = msg.contact.phone_number || '';
+    user.registered = true;
+    saveDb();
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: `✅ Ro'yxatdan o'tish yakunlandi, <b>${user.name || 'foydalanuvchi'}</b>!\n\n${buildTodayMessage(user)}`,
+      parse_mode: 'HTML',
+      reply_markup: MAIN_KEYBOARD
+    });
+    return;
+  }
 
   if (msg.location) {
     const { latitude, longitude } = msg.location;
@@ -655,6 +908,86 @@ async function handleMessage(msg) {
 
   const text = (msg.text || '').trim();
 
+  // Admin interactive input states (Broadcast / Search / Channel)
+  if (isAdmin(chatId) && user.adminAction) {
+    const action = user.adminAction;
+    if (text === '/cancel' || text === 'Bekor qilish') {
+      user.adminAction = null;
+      saveDb();
+      const v = buildAdminMenuView();
+      await tg('sendMessage', { chat_id: chatId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+      return;
+    }
+
+    if (action === 'broadcast') {
+      user.adminAction = null;
+      saveDb();
+      const ids = Object.keys(db.users);
+      let sent = 0;
+      for (const uid of ids) {
+        try {
+          if (msg.photo && msg.photo.length) {
+            const fileId = msg.photo[msg.photo.length - 1].file_id;
+            await tg('sendPhoto', { chat_id: uid, photo: fileId, caption: msg.caption || '' });
+          } else {
+            await tg('sendMessage', { chat_id: uid, text });
+          }
+          sent += 1;
+        } catch {
+          // ignore blocked users
+        }
+      }
+      await tg('sendMessage', {
+        chat_id: chatId,
+        text: `✅ Xabar <b>${sent} / ${ids.length}</b> ta foydalanuvchiga yuborildi.`,
+        parse_mode: 'HTML'
+      });
+      return;
+    }
+
+    if (action === 'search') {
+      user.adminAction = null;
+      saveDb();
+      const v = buildAdminUsersView(0, text);
+      await tg('sendMessage', { chat_id: chatId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+      return;
+    }
+
+    if (action === 'channel') {
+      user.adminAction = null;
+      db.settings.requiredChannel = text === '-' ? '' : text.startsWith('@') ? text : `@${text}`;
+      saveDb();
+      const v = buildAdminSettingsView();
+      await tg('sendMessage', { chat_id: chatId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+      return;
+    }
+  }
+
+  // Maintenance mode check for non-admins
+  if (!db.settings.botEnabled && !isAdmin(chatId)) {
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: '🛠️ Botda texnik ishlar olib borilmoqda. Tez orada qayta ishga tushadi!'
+    });
+    return;
+  }
+
+  // Required channel check
+  if (!(await checkChannelMembership(chatId))) {
+    const ch = db.settings.requiredChannel;
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: `📢 Botdan foydalanish uchun avval kanalimizga obuna bo'ling: ${ch}`,
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '📢 Kanalga o‘tish', url: `https://t.me/${ch.replace('@', '')}` }],
+          [{ text: '✅ Tekshirish', callback_data: 'check_sub' }]
+        ]
+      }
+    });
+    return;
+  }
+
   // Check if user is answering a ringing alarm math problem
   if (user.pendingMath !== null && /^-?\d+$/.test(text)) {
     if (Number(text) === user.pendingMath) {
@@ -674,10 +1007,62 @@ async function handleMessage(msg) {
     return;
   }
 
-  if (text === '/start' || text === '/menu') {
+  if (text === '/admin') {
+    if (!db.settings.adminId) {
+      db.settings.adminId = String(chatId);
+      saveDb();
+    }
+    if (!isAdmin(chatId)) {
+      await tg('sendMessage', { chat_id: chatId, text: '⛔ Bu bo‘lim faqat admin uchun.' });
+      return;
+    }
+    const v = buildAdminMenuView();
+    await tg('sendMessage', { chat_id: chatId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    return;
+  }
+
+  if (text.startsWith('/start login_')) {
+    const code = text.replace('/start login_', '').trim();
+    user.registered = true;
+    saveDb();
+    const token = buildWebLoginToken(user);
+    const webUrl = `https://ramazon-2027.vercel.app/?tg_login=${encodeURIComponent(token)}`;
     await tg('sendMessage', {
       chat_id: chatId,
-      text: `Assalomu alaykum! 🌙\n<b>Ramazon 2027 (1448 AH)</b> taqvim va saharlik budilnigi botiga xush kelibsiz!\n\nKerakli bo'limni tanlang:`,
+      text: `🔐 <b>Saytga kirish tasdiqlandi!</b>\n\n👤 Profil: <b>${user.name || 'Foydalanuvchi'}</b>\n🔑 Tasdiqlash kodi: <code>${code}</code>\n\nSaytga avtomatik kirish uchun pastdagi tugmani bosing:`,
+      parse_mode: 'HTML',
+      reply_markup: {
+        inline_keyboard: [[{ text: '🌐 Saytga kirish (Avto-Login)', url: webUrl }]]
+      }
+    });
+    return;
+  }
+
+  if (text === '/start' || text === '/menu') {
+    if (!user.registered) {
+      await tg('sendMessage', {
+        chat_id: chatId,
+        text: `Assalomu alaykum! 🌙\n<b>Ramazon 2027 (1448 AH)</b> botiga xush kelibsiz!\n\nShaxsiy kabinet va bildirishnomalardan foydalanish uchun ro'yxatdan o'ting:`,
+        parse_mode: 'HTML',
+        reply_markup: {
+          keyboard: [[{ text: '📱 Telefon raqam bilan kirish', request_contact: true }]],
+          resize_keyboard: true,
+          one_time_keyboard: true
+        }
+      });
+      await tg('sendMessage', {
+        chat_id: chatId,
+        text: 'Yoki telefon raqamsiz tezkor kirish:',
+        reply_markup: {
+          inline_keyboard: [[{ text: '✅ Ism bilan davom etish', callback_data: 'reg:quick' }]]
+        }
+      });
+      return;
+    }
+
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: `Xush kelibsiz, <b>${user.name || 'foydalanuvchi'}</b>! 🌙\nKerakli bo'limni tanlang:`,
       parse_mode: 'HTML',
       reply_markup: MAIN_KEYBOARD
     });
@@ -788,6 +1173,102 @@ async function handleCallback(cb) {
   const messageId = cb.message.message_id;
   const data = cb.data || '';
   const user = getUser(chatId);
+
+  if (data === 'reg:quick') {
+    user.registered = true;
+    saveDb();
+    await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Muvaffaqiyatli kirdingiz!' });
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: `✅ Shaxsiy kabinet ochildi, <b>${user.name || 'foydalanuvchi'}</b>!`,
+      parse_mode: 'HTML',
+      reply_markup: MAIN_KEYBOARD
+    });
+    await tg('sendMessage', {
+      chat_id: chatId,
+      text: buildTodayMessage(user),
+      parse_mode: 'HTML'
+    });
+    return;
+  }
+
+  if (data === 'check_sub') {
+    if (await checkChannelMembership(chatId)) {
+      await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Obuna tasdiqlandi!' });
+      await tg('sendMessage', { chat_id: chatId, text: buildTodayMessage(user), parse_mode: 'HTML', reply_markup: MAIN_KEYBOARD });
+    } else {
+      await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Hali obuna bo‘lmadingiz!', show_alert: true });
+    }
+    return;
+  }
+
+  if (data.startsWith('admin:')) {
+    if (!isAdmin(chatId)) {
+      await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Faqat admin uchun!', show_alert: true });
+      return;
+    }
+    const parts = data.split(':');
+    const action = parts[1];
+
+    if (action === 'menu') {
+      const v = buildAdminMenuView();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    } else if (action === 'stats') {
+      const v = buildAdminStatsView();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    } else if (action === 'users') {
+      const v = buildAdminUsersView(Number(parts[2]) || 0);
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    } else if (action === 'search') {
+      user.adminAction = 'search';
+      saveDb();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('sendMessage', { chat_id: chatId, text: '🔍 Qidirish uchun ism, @username yoki ID yuboring (bekor qilish: /cancel):' });
+    } else if (action === 'broadcast') {
+      user.adminAction = 'broadcast';
+      saveDb();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('sendMessage', { chat_id: chatId, text: '📢 Barcha foydalanuvchilarga yuboriladigan matn yoki rasmni yuboring (bekor qilish: /cancel):' });
+    } else if (action === 'testmode') {
+      const v = buildAdminTestView();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    } else if (action === 'toggle_feb8') {
+      db.settings.testFeb8 = !db.settings.testFeb8;
+      saveDb();
+      const v = buildAdminTestView();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id, text: db.settings.testFeb8 ? '08.02 Test yoqildi!' : 'Real vaqtga qaytdi' });
+      await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    } else if (action === 'test_notif') {
+      await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Test xabarnoma yuborilmoqda...' });
+      for (const uid of Object.keys(db.users)) {
+        await tg('sendMessage', {
+          chat_id: uid,
+          text: `🔔 <b>Test xabarnoma!</b>\n${getRamadanBannerLine(getTashkentNow(), getDisplayEntry(getTashkentNow().dateStr, db.users[uid].city).entry)}`,
+          parse_mode: 'HTML'
+        }).catch(() => {});
+      }
+    } else if (action === 'settings') {
+      const v = buildAdminSettingsView();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    } else if (action === 'toggle_bot') {
+      db.settings.botEnabled = !db.settings.botEnabled;
+      saveDb();
+      const v = buildAdminSettingsView();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id, text: db.settings.botEnabled ? 'Bot yoqildi' : 'Bot to‘xtatildi' });
+      await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: v.text, parse_mode: 'HTML', reply_markup: v.keyboard });
+    } else if (action === 'set_channel') {
+      user.adminAction = 'channel';
+      saveDb();
+      await tg('answerCallbackQuery', { callback_query_id: cb.id });
+      await tg('sendMessage', { chat_id: chatId, text: "📢 Kanal @username ni yuboring (o'chirish uchun `-` yuboring, bekor qilish: /cancel):" });
+    }
+    return;
+  }
 
   if (data.startsWith('city:')) {
     user.city = data.slice(5);

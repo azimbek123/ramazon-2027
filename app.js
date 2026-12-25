@@ -80,7 +80,9 @@ const STORAGE_KEYS = {
   fasting: 'ramazon2027_fasting',
   goals: 'ramazon2027_goals',
   tasbih: 'ramazon2027_tasbih',
-  meals: 'ramazon2027_meals'
+  meals: 'ramazon2027_meals',
+  settings: 'ramazon2027_settings',
+  tgProfile: 'ramazon2027_tg_profile'
 };
 
 // ============================================================
@@ -107,7 +109,11 @@ const state = {
   wakeLock: null,
   compassActive: false,
   gpsCoords: null,
-  meals: loadJSON(STORAGE_KEYS.meals, { people: 1, budget: 'standard', days: [] })
+  meals: loadJSON(STORAGE_KEYS.meals, { people: 1, budget: 'standard', days: [] }),
+  settings: loadJSON(STORAGE_KEYS.settings, { largeFont: false, soundEnabled: true, testFeb8: false }),
+  tgProfile: loadJSON(STORAGE_KEYS.tgProfile, null),
+  deferredInstallPrompt: null,
+  pendingLoginCode: null
 };
 
 function loadJSON(key, fallback) {
@@ -300,7 +306,35 @@ const el = {
   mealsTotalCost: document.getElementById('mealsTotalCost'),
   mealsAvgCost: document.getElementById('mealsAvgCost'),
   mealsAvgKcal: document.getElementById('mealsAvgKcal'),
-  mealsPlanList: document.getElementById('mealsPlanList')
+  mealsPlanList: document.getElementById('mealsPlanList'),
+  topBannerText: document.getElementById('topBannerText'),
+  topBannerBadge: document.getElementById('topBannerBadge'),
+  installBanner: document.getElementById('installBanner'),
+  installAppBtn: document.getElementById('installAppBtn'),
+  installAppSettingsBtn: document.getElementById('installAppSettingsBtn'),
+  profileStatusBadge: document.getElementById('profileStatusBadge'),
+  loggedOutView: document.getElementById('loggedOutView'),
+  loggedInView: document.getElementById('loggedInView'),
+  tgLoginBtn: document.getElementById('tgLoginBtn'),
+  tgCodeBox: document.getElementById('tgCodeBox'),
+  tgManualCodeInput: document.getElementById('tgManualCodeInput'),
+  tgVerifyCodeBtn: document.getElementById('tgVerifyCodeBtn'),
+  profileName: document.getElementById('profileName'),
+  profileUsername: document.getElementById('profileUsername'),
+  tgLogoutBtn: document.getElementById('tgLogoutBtn'),
+  largeFontToggle: document.getElementById('largeFontToggle'),
+  soundEnabledToggle: document.getElementById('soundEnabledToggle'),
+  playAzonPreviewBtn: document.getElementById('playAzonPreviewBtn'),
+  testModeBadge: document.getElementById('testModeBadge'),
+  testFeb8Btn: document.getElementById('testFeb8Btn'),
+  testNotifSettingsBtn: document.getElementById('testNotifSettingsBtn'),
+  widgetCity: document.getElementById('widgetCity'),
+  widgetDay: document.getElementById('widgetDay'),
+  widgetTargetLabel: document.getElementById('widgetTargetLabel'),
+  widgetCountdown: document.getElementById('widgetCountdown'),
+  widgetSuhoor: document.getElementById('widgetSuhoor'),
+  widgetIftar: document.getElementById('widgetIftar'),
+  widgetNextPrayer: document.getElementById('widgetNextPrayer')
 };
 
 // ============================================================
@@ -330,7 +364,16 @@ function ensureAudioContext() {
   return state.audioCtx;
 }
 
-function playBeepSequence(freq = 880, pulses = 3) {
+function getEffectiveNow() {
+  const realNow = new Date();
+  if (state.settings && state.settings.testFeb8) {
+    return new Date(2027, 1, 8, realNow.getHours(), realNow.getMinutes(), realNow.getSeconds());
+  }
+  return realNow;
+}
+
+function playBeepSequence(freq = 880, pulses = 3, forcePlay = false) {
+  if (!forcePlay && state.settings && state.settings.soundEnabled === false) return;
   const ctx = ensureAudioContext();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -462,7 +505,7 @@ function initAlarmControls() {
 // 9. PRAYER TIMES LIST
 // ============================================================
 function renderPrayerTimes() {
-  const now = new Date();
+  const now = getEffectiveNow();
   const { entry } = getActiveDisplayEntry(now);
   const prayers = getPrayerTimesForEntry(entry);
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -507,8 +550,46 @@ function renderPrayerTimes() {
 // ============================================================
 // 10. LIVE CLOCK, COUNTDOWN & ALARM CHECKER
 // ============================================================
+function updateTopRamadanBanner(now, entry) {
+  if (!el.topBannerText || !el.topBannerBadge) return;
+  const todayStr = toLocalDateStr(now);
+  const ramadanStart = new Date(2027, 1, 8);
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysUntil = Math.ceil((ramadanStart - todayMidnight) / 86400000);
+
+  if (todayStr === '2027-02-08') {
+    el.topBannerText.textContent = "Bugun 08.02 (Dushanba) — Ramazon 1-kuni! • 28 kun qoldi";
+    el.topBannerBadge.textContent = state.settings.testFeb8 ? 'TEST: 1-kun' : '1-kun';
+  } else if (daysUntil > 0) {
+    el.topBannerText.textContent = `Ramazon boshlanishiga ${daysUntil} kun qoldi • 08.02 (Dushanba)`;
+    el.topBannerBadge.textContent = `${daysUntil} kun`;
+  } else if (todayStr <= '2027-03-08' && entry.day) {
+    const rem = 29 - entry.day;
+    el.topBannerText.textContent = `Bugun ${formatShortDate(todayStr)} (${entry.weekday}) — Ramazon ${entry.day}-kuni • ${rem} kun qoldi`;
+    el.topBannerBadge.textContent = `${entry.day}-kun`;
+  } else {
+    el.topBannerText.textContent = 'Ramazon 2027 yakunlandi — Hayit muborak!';
+    el.topBannerBadge.textContent = 'Hayit';
+  }
+}
+
+function updateWidgetPreview(now, entry, target, countdownStr) {
+  if (!el.widgetCity) return;
+  el.widgetCity.textContent = `📍 ${state.city}`;
+  el.widgetDay.textContent = entry.day ? `Ramazon ${entry.day}-kun` : 'Ramazon 2027';
+  el.widgetSuhoor.textContent = entry.suhoor;
+  el.widgetIftar.textContent = entry.iftar;
+  el.widgetCountdown.textContent = countdownStr || '00:00:00';
+  el.widgetTargetLabel.textContent = target ? `${target.type}gacha qoldi:` : 'Ramazon yakunlandi';
+
+  const prayers = getPrayerTimesForEntry(entry);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nextP = prayers.find((p) => parseMinutes(p.time) > nowMinutes) || prayers[0];
+  el.widgetNextPrayer.textContent = `${nextP.name} ${nextP.time}`;
+}
+
 function updateClockAndCountdown() {
-  const now = new Date();
+  const now = getEffectiveNow();
   const hhmmss = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
   const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const dateLabel = formatUzDate(now);
@@ -519,6 +600,7 @@ function updateClockAndCountdown() {
   el.nightDate.textContent = dateLabel;
 
   const { entry, mode } = getActiveDisplayEntry(now);
+  updateTopRamadanBanner(now, entry);
   el.todaySuhoor.textContent = entry.suhoor;
   el.todayIftar.textContent = entry.iftar;
 
@@ -551,11 +633,13 @@ function updateClockAndCountdown() {
     el.countdownTimer.textContent = countdownStr;
     el.countdownTargetInfo.textContent = `${formatShortDate(target.entry.date)} (${target.entry.weekday}) • ${target.type}: ${target.type === 'Saharlik' ? target.entry.suhoor : target.entry.iftar}`;
     el.nightCountdownInfo.textContent = `${target.type}gacha: ${countdownStr}`;
+    updateWidgetPreview(now, entry, target, countdownStr);
   } else {
     el.countdownLabel.textContent = 'Ramazon 1448 yakunlandi';
     el.countdownTimer.textContent = '00:00:00';
     el.countdownTargetInfo.textContent = 'Hayit bayramingiz muborak bo‘lsin!';
     el.nightCountdownInfo.textContent = 'Ramazon yakunlandi';
+    updateWidgetPreview(now, entry, null, '00:00:00');
   }
 
   checkScheduledAlarms(now, hhmm, alarmTime, entry);
@@ -625,9 +709,10 @@ async function exitNightMode() {
 // 12. RAMADAN JOURNAL & DAILY GOALS
 // ============================================================
 function renderGoals() {
-  const todayStr = toLocalDateStr(new Date());
+  const now = getEffectiveNow();
+  const todayStr = toLocalDateStr(now);
   const todayGoals = state.goals[todayStr] || {};
-  el.goalsDateLabel.textContent = `Bugun: ${formatUzDate(new Date())}`;
+  el.goalsDateLabel.textContent = `Bugun: ${formatUzDate(now)}`;
 
   let doneCount = 0;
   el.goalsList.innerHTML = '';
@@ -660,7 +745,7 @@ function renderGoals() {
 
 function populateScheduleTable(tbodyEl, summaryBadgeEl) {
   if (!tbodyEl || !summaryBadgeEl) return;
-  const todayStr = toLocalDateStr(new Date());
+  const todayStr = toLocalDateStr(getEffectiveNow());
   tbodyEl.innerHTML = '';
 
   let fastedTotal = 0;
@@ -1255,6 +1340,161 @@ function initMealsPlanner() {
 }
 
 // ============================================================
+// 16c. SETTINGS, PWA INSTALL, 08.02 TEST & TELEGRAM LOGIN
+// ============================================================
+const BOT_USERNAME = 'ramazon_2027_bot';
+
+function renderProfileView() {
+  if (!el.loggedOutView || !el.loggedInView) return;
+  if (state.tgProfile && state.tgProfile.name) {
+    el.loggedOutView.classList.add('hidden');
+    el.loggedInView.classList.remove('hidden');
+    el.profileStatusBadge.textContent = 'Tasdiqlangan ✅';
+    el.profileStatusBadge.classList.add('badge-gold');
+    el.profileName.textContent = state.tgProfile.name;
+    el.profileUsername.textContent = state.tgProfile.username
+      ? `@${state.tgProfile.username}`
+      : state.tgProfile.phone || 'Telegram foydalanuvchisi';
+  } else {
+    el.loggedOutView.classList.remove('hidden');
+    el.loggedInView.classList.add('hidden');
+    el.profileStatusBadge.textContent = 'Mehmon';
+    el.profileStatusBadge.classList.remove('badge-gold');
+  }
+}
+
+function checkUrlTelegramLogin() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('tg_login');
+    if (!token) return;
+    const decoded = JSON.parse(decodeURIComponent(escape(atob(token))));
+    if (decoded && decoded.name) {
+      state.tgProfile = decoded;
+      localStorage.setItem(STORAGE_KEYS.tgProfile, JSON.stringify(decoded));
+      window.history.replaceState({}, document.title, window.location.pathname);
+      showToast(`Xush kelibsiz, ${decoded.name}!`);
+    }
+  } catch {
+    // ignore malformed token
+  }
+}
+
+function triggerPwaInstall() {
+  if (state.deferredInstallPrompt) {
+    state.deferredInstallPrompt.prompt();
+    state.deferredInstallPrompt.userChoice.then(() => {
+      state.deferredInstallPrompt = null;
+      if (el.installBanner) el.installBanner.classList.add('hidden');
+    });
+  } else {
+    showToast("Brauzer menyusidan 'Asosiy ekranga qo'shish' (Install App) ni tanlang");
+  }
+}
+
+function syncTestModeUI() {
+  if (el.testModeBadge) {
+    el.testModeBadge.textContent = state.settings.testFeb8 ? '08.02 TEST REJIMI' : 'Real vaqt';
+    el.testModeBadge.classList.toggle('badge-gold', Boolean(state.settings.testFeb8));
+  }
+  if (el.testFeb8Btn) {
+    el.testFeb8Btn.textContent = state.settings.testFeb8
+      ? "🔄 Real vaqtga qaytish"
+      : "🗓️ Vaqt va 08.02 (Dushanba) holatini tekshirish";
+  }
+}
+
+function initSettingsAndLogin() {
+  checkUrlTelegramLogin();
+  renderProfileView();
+
+  document.body.classList.toggle('large-font', Boolean(state.settings.largeFont));
+  if (el.largeFontToggle) {
+    el.largeFontToggle.checked = Boolean(state.settings.largeFont);
+    el.largeFontToggle.addEventListener('change', (e) => {
+      state.settings.largeFont = e.target.checked;
+      document.body.classList.toggle('large-font', state.settings.largeFont);
+      saveJSON(STORAGE_KEYS.settings, state.settings);
+    });
+  }
+
+  if (el.soundEnabledToggle) {
+    el.soundEnabledToggle.checked = state.settings.soundEnabled !== false;
+    el.soundEnabledToggle.addEventListener('change', (e) => {
+      state.settings.soundEnabled = e.target.checked;
+      saveJSON(STORAGE_KEYS.settings, state.settings);
+    });
+  }
+
+  if (el.playAzonPreviewBtn) {
+    el.playAzonPreviewBtn.addEventListener('click', () => {
+      ensureAudioContext();
+      playBeepSequence(784, 3, true);
+      showToast('Ovozli signal tekshirildi');
+    });
+  }
+
+  syncTestModeUI();
+  if (el.testFeb8Btn) {
+    el.testFeb8Btn.addEventListener('click', () => {
+      state.settings.testFeb8 = !state.settings.testFeb8;
+      saveJSON(STORAGE_KEYS.settings, state.settings);
+      syncTestModeUI();
+      renderAll();
+      showToast(state.settings.testFeb8 ? '08.02.2027 (Dushanba) test rejimi yoqildi!' : 'Real vaqtga qaytarildi');
+    });
+  }
+
+  if (el.testNotifSettingsBtn) {
+    el.testNotifSettingsBtn.addEventListener('click', () => {
+      ensureAudioContext();
+      triggerSuhoorAlarmModal();
+    });
+  }
+
+  if (el.tgLoginBtn) {
+    el.tgLoginBtn.addEventListener('click', () => {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      state.pendingLoginCode = code;
+      if (el.tgCodeBox) el.tgCodeBox.classList.remove('hidden');
+      window.open(`https://t.me/${BOT_USERNAME}?start=login_${code}`, '_blank');
+    });
+  }
+
+  if (el.tgVerifyCodeBtn) {
+    el.tgVerifyCodeBtn.addEventListener('click', () => {
+      const entered = (el.tgManualCodeInput.value || '').trim();
+      if (state.pendingLoginCode && entered === state.pendingLoginCode) {
+        state.tgProfile = { name: 'Telegram foydalanuvchisi', username: '' };
+        localStorage.setItem(STORAGE_KEYS.tgProfile, JSON.stringify(state.tgProfile));
+        renderProfileView();
+        showToast('Telegram orqali kirildi!');
+      } else {
+        showToast("Kod mos kelmadi. Botdagi havola orqali kiring.");
+      }
+    });
+  }
+
+  if (el.tgLogoutBtn) {
+    el.tgLogoutBtn.addEventListener('click', () => {
+      state.tgProfile = null;
+      localStorage.removeItem(STORAGE_KEYS.tgProfile);
+      renderProfileView();
+      showToast('Profildan chiqildi');
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredInstallPrompt = e;
+    if (el.installBanner) el.installBanner.classList.remove('hidden');
+  });
+
+  if (el.installAppBtn) el.installAppBtn.addEventListener('click', triggerPwaInstall);
+  if (el.installAppSettingsBtn) el.installAppSettingsBtn.addEventListener('click', triggerPwaInstall);
+}
+
+// ============================================================
 // 17. RENDER ALL & INIT
 // ============================================================
 function renderAll() {
@@ -1273,6 +1513,7 @@ function init() {
   initDuasCopy();
   initQiblaControls();
   initMealsPlanner();
+  initSettingsAndLogin();
 
   el.shareBtn.addEventListener('click', shareTodayTimes);
   el.shareHeroBtn.addEventListener('click', shareTodayTimes);

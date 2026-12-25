@@ -52,6 +52,21 @@
       </div>
     </header>
 
+    <!-- Dynamic Ramadan Date / Countdown Banner -->
+    <div id="topRamadanBanner" class="ramadan-banner" role="status" aria-live="polite">
+      <div class="banner-left">
+        <span class="banner-dot" aria-hidden="true"></span>
+        <span id="topBannerText">Yuklanmoqda...</span>
+      </div>
+      <span id="topBannerBadge" class="banner-pill">1448 AH</span>
+    </div>
+
+    <!-- PWA Install Prompt Banner (hidden until installable) -->
+    <div id="installBanner" class="install-banner hidden">
+      <span>📲 Ilovani telefonga o'rnating (Offline ishlaydi)</span>
+      <button id="installAppBtn" class="btn btn-gold btn-sm" type="button">O'rnatish</button>
+    </div>
+
     <!-- City Selector Bar -->
     <div class="city-bar">
       <label for="citySelect" class="city-label">
@@ -453,6 +468,129 @@
           <div id="mealsPlanList" class="meals-plan-list"></div>
         </article>
       </section>
+
+      <!-- TAB 7: SOZLAMALAR (SETTINGS) -->
+      <section id="tab-settings" class="tab-panel" aria-labelledby="nav-settings">
+        <!-- Telegram Profile / Login Card -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Shaxsiy kabinet (Telegram Login)</h2>
+              <p class="card-desc">Telegram bot orqali sinxronlash va shaxsiy profil</p>
+            </div>
+            <span id="profileStatusBadge" class="badge">Mehmon</span>
+          </div>
+
+          <div id="loggedOutView" class="settings-block">
+            <p class="muted">Telegram botingiz orqali saytga kiring va ma'lumotlaringizni bog'lang.</p>
+            <button id="tgLoginBtn" class="btn btn-gold btn-full" type="button">
+              ✈️ Telegram bot orqali kirish
+            </button>
+            <div id="tgCodeBox" class="tg-code-box hidden">
+              <p class="muted">Botda <strong>START</strong> bosing va tasdiqlash kodini kiriting:</p>
+              <div class="tg-code-row">
+                <input id="tgManualCodeInput" class="form-input" type="text" placeholder="Kod (masalan: 123456)" />
+                <button id="tgVerifyCodeBtn" class="btn btn-outline" type="button">Tasdiqlash</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="loggedInView" class="settings-block hidden">
+            <div class="profile-info-box">
+              <div>
+                <strong id="profileName">Foydalanuvchi</strong>
+                <p id="profileUsername" class="muted">@username</p>
+              </div>
+              <button id="tgLogoutBtn" class="btn btn-outline" type="button">Chiqish</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Accessibility & Audio Settings -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Ilova sozlamalari</h2>
+              <p class="card-desc">Shrift o'lchami, ovoz va offline holat</p>
+            </div>
+          </div>
+
+          <div class="settings-list">
+            <div class="prayer-item">
+              <div class="prayer-left">
+                <span class="prayer-name">Katta shrift rejimi</span>
+                <span class="prayer-sub">Keksa avlod uchun yirikroq yozuvlar</span>
+              </div>
+              <label class="switch" aria-label="Katta shrift rejimi">
+                <input type="checkbox" id="largeFontToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="prayer-item">
+              <div class="prayer-left">
+                <span class="prayer-name">Ovozli azon va duolar signali</span>
+                <span class="prayer-sub">Namoz vaqtlarida ovozli ogohlantirish</span>
+              </div>
+              <label class="switch" aria-label="Ovozli signal">
+                <input type="checkbox" id="soundEnabledToggle" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="settings-actions-row">
+              <button id="playAzonPreviewBtn" class="btn btn-outline" type="button">🔊 Ovozni tekshirish</button>
+              <button id="installAppSettingsBtn" class="btn btn-outline" type="button">📲 Ilovani o'rnatish (PWA)</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Admin / Test Controls -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Tekshirish (Test rejimi)</h2>
+              <p class="card-desc">Vaqt va 08.02 (Dushanba) holatini darhol sinash</p>
+            </div>
+            <span id="testModeBadge" class="badge">Real vaqt</span>
+          </div>
+
+          <div class="settings-actions-col">
+            <button id="testFeb8Btn" class="btn btn-gold btn-full" type="button">
+              🗓️ Vaqt va 08.02 (Dushanba) holatini tekshirish
+            </button>
+            <button id="testNotifSettingsBtn" class="btn btn-outline btn-full" type="button">
+              🔔 Budilnik / Xabarnomani test qilish
+            </button>
+          </div>
+        </article>
+
+        <!-- Home Screen Widget Preview -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Ekran yuzasi vidjeti (Android / PWA)</h2>
+              <p class="card-desc">Telefon asosiy ekranida ko'rinadigan ixcham vidjet maketi</p>
+            </div>
+          </div>
+
+          <div class="widget-preview">
+            <div class="widget-top">
+              <span id="widgetCity" class="widget-city">📍 Toshkent</span>
+              <span id="widgetDay" class="widget-day">Ramazon 2027</span>
+            </div>
+            <div class="widget-mid">
+              <span id="widgetTargetLabel" class="widget-label">Keyingi vaqtgacha:</span>
+              <strong id="widgetCountdown" class="widget-timer">00:00:00</strong>
+            </div>
+            <div class="widget-bottom">
+              <span>🌅 Sahar: <strong id="widgetSuhoor">--:--</strong></span>
+              <span>🌇 Iftor: <strong id="widgetIftar">--:--</strong></span>
+              <span>🕌 Keyingi: <strong id="widgetNextPrayer">--:--</strong></span>
+            </div>
+          </div>
+        </article>
+      </section>
     </main>
 
     <!-- Bottom Navigation Bar -->
@@ -501,6 +639,13 @@
           <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
         </svg>
         <span>Ovqatlar</span>
+      </button>
+      <button id="nav-settings" class="nav-item" type="button" data-tab="tab-settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        <span>Sozlamalar</span>
       </button>
     </nav>
   </div>

@@ -37,6 +37,11 @@ jobs:
           npx cap init "Ramazon 2027" "uz.azimbek.ramazon" --web-dir=www
           npx cap add android
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />|' android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml
+          cp android-widget/RamazonWidgetProvider.java android/app/src/main/java/uz/azimbek/ramazon/
+          cp android-widget/ramazon_widget.xml android/app/src/main/res/layout/
+          cp android-widget/ramazon_widget_info.xml android/app/src/main/res/xml/
+          sed -i 's|</application>|    <receiver android:name=".RamazonWidgetProvider" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/ramazon_widget_info" /></receiver>\n    </application>|' android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
       - name: Build Debug APK
