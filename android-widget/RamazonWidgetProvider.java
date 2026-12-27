@@ -22,3 +22,4 @@ public class RamazonWidgetProvider extends AppWidgetProvider {
         }
     }
 }
+
