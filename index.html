@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#062c22" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" cyontent="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="description" content="Ramazon 2027 (1448 hijriy) — O'zbekiston shaharlari uchun saharlik budilnigi, namoz vaqtlari, qibla kompasi, duolar, tasbeh va ro'za kundaligi." />
   <title>Ramazon 2027 • Saharlik va Namoz Taqvim</title>
-  <link rel="manifest" href="./manifest.json?v=6" />
-  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="manifest" href="./manifest.json?v=8" />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <link rel="apple-touch-icon" href="./logo.png" />
-  <link rel="stylesheet" href="./style.css?v=6" />
+  <link rel="stylesheet" href="./style.css?v=8" />
 </head>
 <body>
   <!-- Ambient Islamic Night Sky Background -->
@@ -26,7 +26,7 @@
     <header class="app-header">
       <div class="brand">
         <span class="brand-icon" aria-hidden="true">
-          <img src="./logo.png" alt="Ramazon 2027 logotipi" width="32" height="32" />
+          <img src="./logo.svg" alt="Ramazon 2027 logotipi" width="32" height="32" />
         </span>
         <div>
           <h1>Ramazon 2027</h1>
@@ -52,6 +52,12 @@
       </div>
     </header>
 
+    <div class="toolbar">
+      <select id="langSelect" class="form-select" aria-label="Til"></select>
+      <div class="font-ctl" role="group" aria-label="Shrift o'lchami"><button type="button" data-font="-1">A-</button><button type="button" data-font="0">A</button><button type="button" data-font="1">A+</button></div>
+      <a class="btn btn-gold btn-sm" href="./download.html">Yuklab olish</a>
+    </div>
+
     <!-- Dynamic Ramadan Date / Countdown Banner -->
     <div id="topRamadanBanner" class="ramadan-banner" role="status" aria-live="polite">
       <div class="banner-left">
@@ -59,12 +65,6 @@
         <span id="topBannerText">Yuklanmoqda...</span>
       </div>
       <span id="topBannerBadge" class="banner-pill">1448 AH</span>
-    </div>
-
-    <!-- PWA Install Prompt Banner (hidden until installable) -->
-    <div id="installBanner" class="install-banner hidden">
-      <span>📲 Ilovani telefonga o'rnating (Offline ishlaydi)</span>
-      <button id="installAppBtn" class="btn btn-gold btn-sm" type="button">O'rnatish</button>
     </div>
 
     <!-- City Selector Bar -->
@@ -134,7 +134,7 @@
           <div class="card-header">
             <div>
               <h2>Aqlli saharlik budilnigi</h2>
-              <p class="card-desc">O'chirish uchun oddiy misol yechiladi</p>
+              <p class="card-desc">Bir tugma bilan o'chiriladi</p>
             </div>
             <label class="switch" aria-label="Saharlik budilnigini yoqish">
               <input type="checkbox" id="suhoorAlarmToggle" />
@@ -157,6 +157,11 @@
             <div id="customAlarmWrap" class="control-group hidden">
               <label for="customAlarmTime">Maxsus vaqt:</label>
               <input type="time" id="customAlarmTime" class="form-input" value="05:00" />
+            </div>
+
+            <div class="control-group">
+              <label for="melodySelect">Ovoz:</label>
+              <div class="row"><select id="melodySelect" class="form-select"></select><button id="melodyPlay" type="button" class="btn btn-outline">Tinglash</button></div>
             </div>
 
             <div class="alarm-status-row">
@@ -211,6 +216,12 @@
 
       <!-- TAB 2: TAQVIM & KUNDALIK (CALENDAR & GOALS) -->
       <section id="tab-calendar" class="tab-panel" aria-labelledby="nav-calendar">
+        <article class="card">
+          <h2>Kunlik reja</h2>
+          <div class="row"><input id="taskInput" class="form-input" maxlength="120" placeholder="Yangi vazifa" /><button id="taskAdd" type="button" class="btn btn-gold">Qo'shish</button></div>
+          <ul id="taskList"></ul>
+        </article>
+
         <!-- Daily Goals Checklist -->
         <article class="card">
           <div class="card-header">
@@ -404,6 +415,11 @@
       <!-- TAB 6: 30 KUNLIK OVQATLAR REJIMI -->
       <section id="tab-meals" class="tab-panel" aria-labelledby="nav-meals">
         <article class="card">
+          <div class="row tabs"><button type="button" class="btn btn-outline" data-meal="s">Saharlik</button><button type="button" class="btn btn-outline" data-meal="i">Iftorlik</button></div>
+          <div id="recipeList"></div>
+        </article>
+        <details class="planner"><summary class="btn btn-outline btn-full">30 kunlik jadval</summary>
+        <article class="card">
           <div class="card-header">
             <div>
               <h2>30 kunlik Ramazon ovqatlar rejimi</h2>
@@ -467,6 +483,7 @@
           </div>
           <div id="mealsPlanList" class="meals-plan-list"></div>
         </article>
+      </details>
       </section>
 
       <!-- TAB 7: SOZLAMALAR (SETTINGS) -->
@@ -482,21 +499,13 @@
           </div>
 
           <div id="loggedOutView" class="settings-block">
-            <p class="muted">Telegram botingiz orqali saytga kiring va ma'lumotlaringizni bog'lang.</p>
-            <button id="tgLoginBtn" class="btn btn-gold btn-full" type="button">
-              ✈️ Telegram bot orqali kirish
-            </button>
-            <div id="tgCodeBox" class="tg-code-box hidden">
-              <p class="muted">Botda <strong>START</strong> bosing va tasdiqlash kodini kiriting:</p>
-              <div class="tg-code-row">
-                <input id="tgManualCodeInput" class="form-input" type="text" placeholder="Kod (masalan: 123456)" />
-                <button id="tgVerifyCodeBtn" class="btn btn-outline" type="button">Tasdiqlash</button>
-              </div>
-            </div>
+            <button id="tgLoginBtn" class="btn btn-gold btn-full" type="button">Telegram orqali kirish</button>
           </div>
 
           <div id="loggedInView" class="settings-block hidden">
-            <div class="profile-info-box">
+            <img id="profilePhoto" class="avatar hidden" alt="" />
+            <div class="row"><input id="ageInput" class="form-input" type="number" min="5" max="110" placeholder="Yoshingiz" /><button id="ageSave" type="button" class="btn btn-gold">Saqlash</button></div>
+            <div class="profile-info-box notr">
               <div>
                 <strong id="profileName">Foydalanuvchi</strong>
                 <p id="profileUsername" class="muted">@username</p>
@@ -518,17 +527,6 @@
           <div class="settings-list">
             <div class="prayer-item">
               <div class="prayer-left">
-                <span class="prayer-name">Katta shrift rejimi</span>
-                <span class="prayer-sub">Keksa avlod uchun yirikroq yozuvlar</span>
-              </div>
-              <label class="switch" aria-label="Katta shrift rejimi">
-                <input type="checkbox" id="largeFontToggle" />
-                <span class="slider"></span>
-              </label>
-            </div>
-
-            <div class="prayer-item">
-              <div class="prayer-left">
                 <span class="prayer-name">Ovozli azon va duolar signali</span>
                 <span class="prayer-sub">Namoz vaqtlarida ovozli ogohlantirish</span>
               </div>
@@ -540,13 +538,18 @@
 
             <div class="settings-actions-row">
               <button id="playAzonPreviewBtn" class="btn btn-outline" type="button">🔊 Ovozni tekshirish</button>
-              <button id="installAppSettingsBtn" class="btn btn-outline" type="button">📲 Ilovani o'rnatish (PWA)</button>
+              <a class="btn btn-outline" href="./download.html">APK yuklab olish</a>
             </div>
           </div>
         </article>
 
-        <!-- Admin / Test Controls -->
         <article class="card">
+          <h2>Budilnik ohanglari</h2>
+          <div id="melodyList"></div>
+        </article>
+
+        <!-- Admin / Test Controls -->
+        <article class="card hidden" id="adminCard">
           <div class="card-header">
             <div>
               <h2>Tekshirish (Test rejimi)</h2>
@@ -565,31 +568,6 @@
           </div>
         </article>
 
-        <!-- Home Screen Widget Preview -->
-        <article class="card">
-          <div class="card-header">
-            <div>
-              <h2>Ekran yuzasi vidjeti (Android / PWA)</h2>
-              <p class="card-desc">Telefon asosiy ekranida ko'rinadigan ixcham vidjet maketi</p>
-            </div>
-          </div>
-
-          <div class="widget-preview">
-            <div class="widget-top">
-              <span id="widgetCity" class="widget-city">📍 Toshkent</span>
-              <span id="widgetDay" class="widget-day">Ramazon 2027</span>
-            </div>
-            <div class="widget-mid">
-              <span id="widgetTargetLabel" class="widget-label">Keyingi vaqtgacha:</span>
-              <strong id="widgetCountdown" class="widget-timer">00:00:00</strong>
-            </div>
-            <div class="widget-bottom">
-              <span>🌅 Sahar: <strong id="widgetSuhoor">--:--</strong></span>
-              <span>🌇 Iftor: <strong id="widgetIftar">--:--</strong></span>
-              <span>🕌 Keyingi: <strong id="widgetNextPrayer">--:--</strong></span>
-            </div>
-          </div>
-        </article>
       </section>
     </main>
 
@@ -676,20 +654,16 @@
         </svg>
       </div>
       <h2 id="alarmModalTitle">Saharlik vaqti!</h2>
-      <p class="modal-sub">Budilnikni o'chirish uchun quyidagi misolni yeching:</p>
-      <div id="mathQuestion" class="math-question">7 + 8 = ?</div>
-      <form id="mathForm" class="math-form">
-        <input type="number" id="mathAnswerInput" class="form-input math-input" placeholder="Javobni kiriting" inputmode="numeric" required autocomplete="off" />
-        <p id="mathError" class="math-error hidden">Noto'g'ri javob, qayta urinib ko'ring!</p>
-        <button type="submit" class="btn btn-gold btn-full">Budilnikni o'chirish</button>
-      </form>
+      <button id="alarmStopBtn" type="button" class="btn btn-gold btn-full">Budilnikni o'chirish</button>
     </div>
   </div>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=6"></script>
+  <script src="./i18n.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
+  <script src="./extra.js?v=8"></script>
 </body>
 </html>
 

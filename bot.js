@@ -23,6 +23,10 @@ function loadEnv() {
 
 loadEnv();
 
+const I18N = require('./i18n');
+const ADMIN_ID = '7420313359';
+const SITE = 'https://ramazon-2027.vercel.app/';
+
 const BOT_TOKEN = process.env.BOT_TOKEN;
 if (!BOT_TOKEN) {
   console.error('Xatolik: BOT_TOKEN topilmadi (.env faylini tekshiring).');
@@ -125,7 +129,30 @@ function saveDb() {
 }
 
 function isAdmin(chatId) {
-  return Boolean(db.settings.adminId && String(chatId) === String(db.settings.adminId));
+  return String(chatId) === ADMIN_ID;
+}
+
+const tashkentStamp = () => new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+const escapeHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+function saveFrom(user, from) {
+  if (!from) return;
+  user.firstName = from.first_name || '';
+  user.lastName = from.last_name || '';
+  user.name = escapeHtml([from.first_name, from.last_name].filter(Boolean).join(' '));
+  user.username = from.username || '';
+  user.languageCode = from.language_code || '';
+  user.lang = user.lang || (/^(ru|en)/.exec(user.languageCode) || [])[1] || 'uz';
+  user.registeredAt = user.registeredAt || tashkentStamp();
+  user.lastSeen = tashkentStamp();
+  saveDb();
+}
+
+async function askAge(user) {
+  if (user.age) return;
+  user.awaitAge = true;
+  saveDb();
+  await tg('sendMessage', { chat_id: user.chatId, text: 'Yoshingiz nechada? Faqat raqam yozing (masalan: 25).' });
 }
 
 function getUser(chatId) {
@@ -160,12 +187,12 @@ function pad(n) {
   return String(n).padStart(2, '0');
 }
 
-function getTashkentNow() {
+function getTashkentNow(viewerId) {
   // Uzbekistan is permanently UTC+5
   const nowUtcMs = Date.now();
   const tashkentMs = nowUtcMs + 5 * 3600 * 1000;
   const d = new Date(tashkentMs);
-  if (db.settings && db.settings.testFeb8) {
+  if (db.settings.testFeb8 && isAdmin(viewerId)) {
     return {
       year: 2027,
       month: 2,
@@ -284,11 +311,23 @@ function getNextTargetText(nowInfo, cityName) {
 // ============================================================
 // 5. TELEGRAM API HELPERS
 // ============================================================
+function localize(body) {
+  const lang = db.users[String(body.chat_id)]?.lang;
+  const adminView = /"callback_data":"admin:/.test(JSON.stringify(body.reply_markup || ''));
+  if (!lang || lang === 'uz' || body.raw || adminView) return body;
+  const out = { ...body };
+  if (out.text) out.text = I18N.t(out.text, lang);
+  if (out.reply_markup) {
+    out.reply_markup = JSON.parse(JSON.stringify(out.reply_markup), (k, v) => (k === 'text' ? I18N.t(v, lang) : v));
+  }
+  return out;
+}
+
 async function tg(method, body = {}) {
   const res = await fetch(`${API_BASE}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(localize(body))
   });
   const data = await res.json();
   if (!data.ok) {
@@ -305,7 +344,8 @@ const MAIN_KEYBOARD = {
     [{ text: '🤲 Duolar' }, { text: '🍽️ Ovqatlar rejimi' }],
     [{ text: '📍 Shahar tanlash' }, { text: '📡 GPS bilan aniqlash', request_location: true }],
     [{ text: '🧭 Qibla' }, { text: '⚙️ Sozlamalar' }],
-    [{ text: '📤 Ulashish' }]
+    [{ text: '📤 Ulashish' }, { text: '🌐 Til' }],
+    [{ text: '📥 Yuklab olish' }]
   ],
   resize_keyboard: true
 };
@@ -335,7 +375,7 @@ function getQiblaBearing(latDeg, lonDeg) {
 // 6. VIEW BUILDERS
 // ============================================================
 function buildTodayMessage(user) {
-  const now = getTashkentNow();
+  const now = getTashkentNow(user.chatId);
   const { entry, mode } = getDisplayEntry(now.dateStr, user.city);
   const prayers = getPrayerTimes(entry, user.city);
   const alarmTime = addMinutes(entry.suhoor, -user.alarm.offset);
@@ -387,7 +427,7 @@ function buildCityKeyboard(currentCity) {
 }
 
 function buildAlarmView(user) {
-  const now = getTashkentNow();
+  const now = getTashkentNow(user.chatId);
   const { entry } = getDisplayEntry(now.dateStr, user.city);
   const alarmTime = addMinutes(entry.suhoor, -user.alarm.offset);
   const text = [
@@ -397,7 +437,7 @@ function buildAlarmView(user) {
     `Oldindan uyg'otish: <b>${user.alarm.offset} daqiqa oldin</b>`,
     `Keyingi budilnik vaqti (${user.city}): <b>${alarmTime}</b>`,
     '',
-    `<i>Budilnik chalinganda o'chirish uchun oddiy matematik misol yechiladi.</i>`
+    `<i>Budilnik bitta tugma bilan o'chiriladi.</i>`
   ].join('\n');
 
   const keyboard = {
@@ -414,6 +454,7 @@ function buildAlarmView(user) {
         { text: `${user.alarm.offset === 45 ? '✅ ' : ''}45 daq`, callback_data: 'alarm:offset:45' },
         { text: `${user.alarm.offset === 60 ? '✅ ' : ''}60 daq`, callback_data: 'alarm:offset:60' }
       ],
+      ...Object.entries(MELODIES).map(([k, [name]]) => [{ text: `${(user.melody || 'tong') === k ? '✅ ' : ''}${name}`, callback_data: `melody:${k}` }]),
       [{ text: '🔔 Budilnikni sinash (Test)', callback_data: 'alarm:test' }]
     ]
   };
@@ -421,7 +462,7 @@ function buildAlarmView(user) {
 }
 
 function buildPrayersView(user) {
-  const now = getTashkentNow();
+  const now = getTashkentNow(user.chatId);
   const { entry } = getDisplayEntry(now.dateStr, user.city);
   const prayers = getPrayerTimes(entry, user.city);
 
@@ -451,7 +492,7 @@ function buildCalendarView(user, page = 0) {
   const pageSize = 10;
   const start = page * pageSize;
   const slice = RAMADAN_SCHEDULE.slice(start, start + pageSize);
-  const todayStr = getTashkentNow().dateStr;
+  const todayStr = getTashkentNow(user.chatId).dateStr;
   let fastedTotal = 0;
   RAMADAN_SCHEDULE.forEach((r) => {
     if (r.day !== null && r.date <= todayStr && user.fasting[r.date]) fastedTotal += 1;
@@ -507,7 +548,7 @@ function buildCalendarView(user, page = 0) {
 }
 
 function buildGoalsView(user) {
-  const today = getTashkentNow().dateStr;
+  const today = getTashkentNow(user.chatId).dateStr;
   const todayGoals = user.goals[today] || {};
   let done = 0;
   DAILY_GOALS.forEach((g) => {
@@ -654,65 +695,47 @@ function buildDuasText() {
 }
 
 async function sendSuhoorAlarm(user, isTest = false) {
-  const a = Math.floor(Math.random() * 14) + 5;
-  const b = Math.floor(Math.random() * 12) + 3;
-  user.pendingMath = a + b;
-  saveDb();
-
   const header = isTest ? '🔔 <b>BUDILNIK TESTI!</b>' : '⏰ <b>SAHARLIK VAQTI BO‘LDI!</b>';
-  const msg = [
-    header,
-    `📍 Shahar: <b>${user.city}</b>`,
-    '',
-    `Budilnikni o'chirish uchun quyidagi misol javobini yozib yuboring:`,
-    `👉 <b>${a} + ${b} = ?</b>`
-  ].join('\n');
-
+  await sendTestAudio(user.chatId).catch(() => {});
   await tg('sendMessage', {
     chat_id: user.chatId,
-    text: msg,
-    parse_mode: 'HTML'
+    text: `${header}\n📍 Shahar: <b>${user.city}</b>`,
+    parse_mode: 'HTML',
+    reply_markup: { inline_keyboard: [[{ text: "✅ Budilnikni o'chirish", callback_data: 'alarm:stop' }]] }
   });
 }
 
 // ============================================================
 // 7. UPDATE HANDLERS
 // ============================================================
-function generateChimeWavBuffer() {
-  // Generate a pleasant 1.2s 16-bit PCM WAV chime in memory (no external mp3 needed)
-  const sampleRate = 16000;
-  const durationSec = 1.2;
-  const numSamples = Math.floor(sampleRate * durationSec);
-  const buffer = Buffer.alloc(44 + numSamples * 2);
+const MELODIES = {
+  tong: ['Mayin tonggi kuy', [262, 330, 392, 349, 392]],
+  qongiroq: ["Sokin qo'ng'iroq", [523, 659, 784, 1047]],
+  sharq: ['Sharqona ohang', [294, 311, 370, 392, 440, 466, 440, 370, 294]],
+  klassik: ["Klassik uyg'otkich", [880, 880, 880, 880]]
+};
 
-  buffer.write('RIFF', 0);
-  buffer.writeUInt32LE(36 + numSamples * 2, 4);
-  buffer.write('WAVE', 8);
-  buffer.write('fmt ', 12);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20);
-  buffer.writeUInt16LE(1, 22);
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write('data', 36);
-  buffer.writeUInt32LE(numSamples * 2, 40);
-
-  const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
-  for (let i = 0; i < numSamples; i += 1) {
-    const t = i / sampleRate;
-    const noteIdx = Math.min(2, Math.floor(t / 0.4));
-    const localT = t - noteIdx * 0.4;
-    const env = Math.exp(-localT * 6) * Math.min(1, localT * 40);
-    const sample = Math.sin(2 * Math.PI * notes[noteIdx] * t) * env * 0.45;
-    buffer.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(sample * 32767))), 44 + i * 2);
+function generateChimeWavBuffer(key) {
+  const rate = 16000;
+  const notes = (MELODIES[key] || MELODIES.tong)[1];
+  const total = Math.floor(rate * (notes.length * 0.5 + 0.5));
+  const b = Buffer.alloc(44 + total * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + total * 2, 4); b.write('WAVEfmt ', 8);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.write('data', 36); b.writeUInt32LE(total * 2, 40);
+  for (let i = 0; i < total; i += 1) {
+    const t = i / rate;
+    const n = Math.min(notes.length - 1, Math.floor(t / 0.5));
+    const local = t - n * 0.5;
+    const env = Math.exp(-local * 3) * Math.min(1, local * 15);
+    b.writeInt16LE(Math.round(Math.sin(2 * Math.PI * notes[n] * t) * env * 12000), 44 + i * 2);
   }
-  return buffer;
+  return b;
 }
 
 async function sendTestAudio(chatId) {
-  const wav = generateChimeWavBuffer();
+  const wav = generateChimeWavBuffer(db.users[String(chatId)]?.melody);
   const form = new FormData();
   form.append('chat_id', String(chatId));
   form.append('title', 'Ramazon 2027 Eslatma Signali');
@@ -727,7 +750,7 @@ async function sendTestAudio(chatId) {
 
 function buildUserSettingsView(user) {
   const soundOn = user.soundEnabled !== false;
-  const webUrl = `https://ramazon-2027.vercel.app/?tg_login=${encodeURIComponent(buildWebLoginToken(user))}`;
+  const webUrl = `${SITE}?tg_login=${encodeURIComponent(buildWebLoginToken(user))}`;
   const text = [
     `⚙️ <b>Bot va Ilova sozlamalari</b>`,
     '',
@@ -735,7 +758,7 @@ function buildUserSettingsView(user) {
     `📍 Shahar: <b>${user.city}</b>`,
     `🔊 Ovozli eslatma: ${soundOn ? '🟢 <b>YOQILGAN</b>' : '🔴 <b>O‘CHIRILGAN</b>'}`,
     '',
-    `Quyidagi tugmalar orqali ovozni tekshiring yoki veb-ilovani (PWA) telefoningizga o‘rnating:`
+    `Quyidagi tugmalar orqali ovozni tekshiring yoki ilovani yuklab oling:`
   ].join('\n');
 
   const keyboard = {
@@ -744,7 +767,9 @@ function buildUserSettingsView(user) {
         { text: '🔊 Ovozni tekshirish', callback_data: 'uset:sound_test' },
         { text: soundOn ? '🔕 Ovozni o‘chirish' : '🔔 Ovozni yoqish', callback_data: 'uset:sound_toggle' }
       ],
-      [{ text: "📲 Ilovani o'rnatish (PWA / Sayt)", url: webUrl }]
+      [{ text: '📱 Mini App (to‘liq profil)', web_app: { url: webUrl } }],
+      [{ text: '🌐 Saytga kirish', url: webUrl }],
+      [{ text: '📥 APK yuklab olish', url: `${SITE}download.html` }]
     ]
   };
   return { text, keyboard };
@@ -756,11 +781,15 @@ function buildUserSettingsView(user) {
 function buildWebLoginToken(user) {
   const payload = {
     id: user.chatId,
-    name: user.name || 'Telegram foydalanuvchisi',
+    name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.name || 'Telegram foydalanuvchisi',
+    first_name: user.firstName || '',
+    last_name: user.lastName || '',
     username: user.username || '',
-    phone: user.phone || ''
+    language_code: user.languageCode || '',
+    lang: user.lang || 'uz',
+    age: user.age || ''
   };
-  return Buffer.from(unescape(encodeURIComponent(JSON.stringify(payload)))).toString('base64');
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
 }
 
 function buildAdminMenuView() {
@@ -829,18 +858,20 @@ function buildAdminUsersView(page = 0, query = '') {
     );
   });
 
-  const pageSize = 8;
+  const pageSize = 6;
   const start = page * pageSize;
   const slice = all.slice(start, start + pageSize);
+  const v = (x) => (x ? escapeHtml(x) : '—');
 
   const lines = slice.length
-    ? slice
-        .map((u, idx) => {
-          const uname = u.username ? `@${u.username}` : 'username yo‘q';
-          const status = u.registered ? '✅' : '⏳';
-          return `${start + idx + 1}. ${status} <b>${u.name || 'Nomsiz'}</b> (${uname}) | 📍 ${u.city} | <code>${u.chatId}</code>`;
-        })
-        .join('\n')
+    ? slice.map((u, i) => [
+      `${start + i + 1}. <b>${u.name || 'Nomsiz'}</b> ${u.registered ? '✅' : '⏳'}`,
+      `Ism: ${v(u.firstName)} | Familiya: ${v(u.lastName)}`,
+      `Username: ${u.username ? `@${u.username}` : '—'} | ID: <code>${u.chatId}</code>`,
+      `Yosh: ${v(u.age)} | Shahar: ${v(u.city)} | Til: ${v(u.lang)} (${v(u.languageCode)})`,
+      `Telefon: ${v(u.phone)}`,
+      `Qo‘shilgan: ${v(u.registeredAt)} | Oxirgi: ${v(u.lastSeen)}`
+    ].join('\n')).join('\n\n')
     : 'Foydalanuvchi topilmadi.';
 
   const text = [
@@ -934,11 +965,7 @@ async function handleMessage(msg) {
   const user = getUser(chatId);
   const nowInfo = getTashkentNow();
   user.lastActiveDate = nowInfo.dateStr;
-  if (msg.from) {
-    const fullName = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ');
-    if (fullName) user.name = fullName;
-    if (msg.from.username) user.username = msg.from.username;
-  }
+  saveFrom(user, msg.from);
   saveDb();
 
   if (msg.contact) {
@@ -951,6 +978,7 @@ async function handleMessage(msg) {
       parse_mode: 'HTML',
       reply_markup: MAIN_KEYBOARD
     });
+    await askAge(user);
     return;
   }
 
@@ -979,7 +1007,34 @@ async function handleMessage(msg) {
     return;
   }
 
-  const text = (msg.text || '').trim();
+  let text = (msg.text || '').trim();
+  // Tarjima qilingan menyu tugmasini asl matnga qaytarish
+  const original = MAIN_KEYBOARD.keyboard.flat().find((b) => I18N.t(b.text, user.lang) === text);
+  if (original) text = original.text;
+
+  if (user.awaitAge && /^\d{1,3}$/.test(text) && +text >= 5 && +text <= 110) {
+    user.age = +text;
+    user.awaitAge = false;
+    saveDb();
+    await tg('sendMessage', { chat_id: chatId, text: '✅ Yosh saqlandi.', reply_markup: MAIN_KEYBOARD });
+    return;
+  }
+
+  if (text === '🌐 Til' || text === '/lang') {
+    await tg('sendMessage', {
+      chat_id: chatId, raw: true, text: '🌐 Tilni tanlang / Выберите язык / Choose language',
+      reply_markup: { inline_keyboard: Object.entries(I18N.LANGS).map(([k, v]) => [{ text: v, callback_data: `lang:${k}` }]) }
+    });
+    return;
+  }
+
+  if (text === '📥 Yuklab olish') {
+    await tg('sendMessage', {
+      chat_id: chatId, text: '📥 Android ilova',
+      reply_markup: { inline_keyboard: [[{ text: '📥 APK yuklab olish', url: `${SITE}download.html` }]] }
+    });
+    return;
+  }
 
   // Admin interactive input states (Broadcast / Search / Channel)
   if (isAdmin(chatId) && user.adminAction) {
@@ -1061,30 +1116,7 @@ async function handleMessage(msg) {
     return;
   }
 
-  // Check if user is answering a ringing alarm math problem
-  if (user.pendingMath !== null && /^-?\d+$/.test(text)) {
-    if (Number(text) === user.pendingMath) {
-      user.pendingMath = null;
-      saveDb();
-      await tg('sendMessage', {
-        chat_id: chatId,
-        text: "✅ To'g'ri! Budilnik o'chirildi. Saharlik muborak bo'lsin!",
-        reply_markup: MAIN_KEYBOARD
-      });
-    } else {
-      await tg('sendMessage', {
-        chat_id: chatId,
-        text: "❌ Noto'g'ri javob! Qayta urinib ko'ring."
-      });
-    }
-    return;
-  }
-
   if (text === '/admin') {
-    if (!db.settings.adminId) {
-      db.settings.adminId = String(chatId);
-      saveDb();
-    }
     if (!isAdmin(chatId)) {
       await tg('sendMessage', { chat_id: chatId, text: '⛔ Bu bo‘lim faqat admin uchun.' });
       return;
@@ -1095,19 +1127,21 @@ async function handleMessage(msg) {
   }
 
   if (text.startsWith('/start login_')) {
-    const code = text.replace('/start login_', '').trim();
     user.registered = true;
     saveDb();
-    const token = buildWebLoginToken(user);
-    const webUrl = `https://ramazon-2027.vercel.app/?tg_login=${encodeURIComponent(token)}`;
+    const webUrl = `${SITE}?tg_login=${encodeURIComponent(buildWebLoginToken(user))}`;
     await tg('sendMessage', {
       chat_id: chatId,
-      text: `🔐 <b>Saytga kirish tasdiqlandi!</b>\n\n👤 Profil: <b>${user.name || 'Foydalanuvchi'}</b>\n🔑 Tasdiqlash kodi: <code>${code}</code>\n\nSaytga avtomatik kirish uchun pastdagi tugmani bosing:`,
+      text: `🔐 <b>Saytga kirish tasdiqlandi!</b>\n\n👤 Profil: <b>${user.name || 'Foydalanuvchi'}</b>\n\nSaytga avtomatik kirish uchun pastdagi tugmani bosing:`,
       parse_mode: 'HTML',
       reply_markup: {
-        inline_keyboard: [[{ text: '🌐 Saytga kirish (Avto-Login)', url: webUrl }]]
+        inline_keyboard: [
+          [{ text: '📱 Mini App orqali kirish', web_app: { url: webUrl } }],
+          [{ text: '🌐 Saytga kirish (Avto-Login)', url: webUrl }]
+        ]
       }
     });
+    await askAge(user);
     return;
   }
 
@@ -1254,6 +1288,31 @@ async function handleCallback(cb) {
   const messageId = cb.message.message_id;
   const data = cb.data || '';
   const user = getUser(chatId);
+  saveFrom(user, cb.from);
+
+  if (data.startsWith('lang:')) {
+    user.lang = data.slice(5);
+    saveDb();
+    await tg('answerCallbackQuery', { callback_query_id: cb.id });
+    await tg('sendMessage', { chat_id: chatId, text: '✅ Til', reply_markup: MAIN_KEYBOARD });
+    return;
+  }
+
+  if (data.startsWith('melody:')) {
+    user.melody = data.slice(7);
+    saveDb();
+    await tg('answerCallbackQuery', { callback_query_id: cb.id });
+    const view = buildAlarmView(user);
+    await tg('editMessageText', { chat_id: chatId, message_id: messageId, text: view.text, parse_mode: 'HTML', reply_markup: view.keyboard });
+    await sendTestAudio(chatId);
+    return;
+  }
+
+  if (data === 'alarm:stop') {
+    await tg('answerCallbackQuery', { callback_query_id: cb.id, text: "Budilnik o'chirildi" });
+    await tg('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId });
+    return;
+  }
 
   if (data === 'uset:sound_test') {
     await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Ovozli signal yuborilmoqda...' });
@@ -1288,6 +1347,7 @@ async function handleCallback(cb) {
       parse_mode: 'HTML',
       reply_markup: MAIN_KEYBOARD
     });
+    await askAge(user);
     await tg('sendMessage', {
       chat_id: chatId,
       text: buildTodayMessage(user),
@@ -1351,7 +1411,7 @@ async function handleCallback(cb) {
       for (const uid of Object.keys(db.users)) {
         await tg('sendMessage', {
           chat_id: uid,
-          text: `🔔 <b>Test xabarnoma!</b>\n${getRamadanBannerLine(getTashkentNow(), getDisplayEntry(getTashkentNow().dateStr, db.users[uid].city).entry)}`,
+          text: `🔔 <b>Test xabarnoma!</b>\n${getRamadanBannerLine(getTashkentNow(user.chatId), getDisplayEntry(getTashkentNow(user.chatId).dateStr, db.users[uid].city).entry)}`,
           parse_mode: 'HTML'
         }).catch(() => {});
       }
@@ -1456,7 +1516,7 @@ async function handleCallback(cb) {
 
   if (data.startsWith('fast:')) {
     const [, dateStr, pageStr] = data.split(':');
-    const todayStr = getTashkentNow().dateStr;
+    const todayStr = getTashkentNow(user.chatId).dateStr;
     if (dateStr > todayStr) {
       await tg('answerCallbackQuery', {
         callback_query_id: cb.id,
@@ -1481,7 +1541,7 @@ async function handleCallback(cb) {
 
   if (data.startsWith('goal:')) {
     const gId = data.split(':')[1];
-    const today = getTashkentNow().dateStr;
+    const today = getTashkentNow(user.chatId).dateStr;
     if (!user.goals[today]) user.goals[today] = {};
     user.goals[today][gId] = !user.goals[today][gId];
     saveDb();
@@ -1638,7 +1698,7 @@ async function syncBotMetadata() {
     '🌙 Ramazon 2027 — aqlli hamrohingiz',
     '',
     '• 13 ta viloyat uchun aniq saharlik va iftorlik vaqtlari',
-    '• Aqlli budilnik (matematik misol bilan o‘chiriladi) va tungi rejim',
+    '• Aqlli budilnik (bitta tugma bilan o‘chiriladi) va tungi rejim',
     '• 5 mahal namoz vaqtlari (har birini alohida yoqish/o‘chirish)',
     '• Qibla kompasi, elektron tasbeh va og‘iz yopish/ochish duolari',
     '• Ramazon kundaligi va kunlik maqsadlar ro‘yxati',
@@ -1656,7 +1716,8 @@ async function syncBotMetadata() {
     { command: 'tasbih', description: 'Elektron tasbeh' },
     { command: 'duas', description: "Og'iz yopish va ochish duolari" },
     { command: 'qibla', description: "Qibla yo'nalishi" },
-    { command: 'city', description: 'Shahar tanlash' }
+    { command: 'city', description: 'Shahar tanlash' },
+    { command: 'lang', description: 'Til / Язык / Language' }
   ];
 
   await tg('setMyShortDescription', { short_description: shortDescription }).catch(() => {});

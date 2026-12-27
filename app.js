@@ -1,4 +1,13 @@
 'use strict';
+const ADMIN_ID = '7420313359';
+// localStorage bloklangan bo'lsa ham sayt ishlayveradi
+const store = (() => {
+  try { window.localStorage.getItem('x'); return window.localStorage; } catch {
+    const m = {};
+    return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } };
+  }
+})();
+const isAdmin = () => String(state.tgProfile?.id || '') === ADMIN_ID;
 
 // ============================================================
 // 1. EXACT 2027 TASHKENT RAMADAN SCHEDULE (1448 AH)
@@ -89,7 +98,7 @@ const STORAGE_KEYS = {
 // 3. STATE MANAGEMENT
 // ============================================================
 const state = {
-  city: localStorage.getItem(STORAGE_KEYS.city) || 'Toshkent',
+  city: store.getItem(STORAGE_KEYS.city) || 'Toshkent',
   alarm: loadJSON(STORAGE_KEYS.alarm, { enabled: false, offset: '30', customTime: '05:00' }),
   prayers: loadJSON(STORAGE_KEYS.prayers, {
     bomdod: false,
@@ -113,7 +122,7 @@ const state = {
   settings: loadJSON(STORAGE_KEYS.settings, { largeFont: false, soundEnabled: true, testFeb8: false }),
   tgProfile: (() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS.tgProfile);
+      const raw = store.getItem(STORAGE_KEYS.tgProfile);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -125,7 +134,7 @@ const state = {
 
 function loadJSON(key, fallback) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = store.getItem(key);
     return raw ? { ...fallback, ...JSON.parse(raw) } : { ...fallback };
   } catch {
     return { ...fallback };
@@ -133,7 +142,7 @@ function loadJSON(key, fallback) {
 }
 
 function saveJSON(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+  try { store.setItem(key, JSON.stringify(value)); } catch { /* xotira to'la */ }
 }
 
 // ============================================================
@@ -372,11 +381,11 @@ function ensureAudioContext() {
 }
 
 function getEffectiveNow() {
-  const realNow = new Date();
-  if (state.settings && state.settings.testFeb8) {
-    return new Date(2027, 1, 8, realNow.getHours(), realNow.getMinutes(), realNow.getSeconds());
-  }
-  return realNow;
+  // Qurilma qaysi mintaqada bo'lmasin, Toshkent vaqti (UTC+5)
+  const d = new Date();
+  const now = new Date(d.getTime() + (d.getTimezoneOffset() + 300) * 60000);
+  if (state.settings.testFeb8 && isAdmin()) now.setFullYear(2027, 1, 8);
+  return now;
 }
 
 function playBeepSequence(freq = 880, pulses = 3, forcePlay = false) {
@@ -402,34 +411,26 @@ function playBeepSequence(freq = 880, pulses = 3, forcePlay = false) {
 
 function startRepeatingAlarm() {
   stopRepeatingAlarm();
-  playBeepSequence(880, 3);
-  state.alarmInterval = setInterval(() => {
-    playBeepSequence(880, 3);
-    if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
-  }, 1600);
+  const ring = () => {
+    if (state.settings.soundEnabled !== false) playMelody(state.alarm.melody);
+    if (navigator.vibrate) navigator.vibrate([200, 200, 200]);
+  };
+  ring();
+  const m = MELODIES[state.alarm.melody] || MELODIES.tong;
+  state.alarmInterval = setInterval(ring, (m.notes.length * m.step + 1.5) * 1000);
 }
 
 function stopRepeatingAlarm() {
+  stopMelody();
   if (state.alarmInterval) {
     clearInterval(state.alarmInterval);
     state.alarmInterval = null;
   }
 }
 
-function generateMathProblem() {
-  const a = Math.floor(Math.random() * 14) + 5;
-  const b = Math.floor(Math.random() * 12) + 3;
-  state.mathAnswer = a + b;
-  el.mathQuestion.textContent = `${a} + ${b} = ?`;
-  el.mathAnswerInput.value = '';
-  el.mathError.classList.add('hidden');
-}
-
 function triggerSuhoorAlarmModal() {
-  generateMathProblem();
   el.alarmModal.classList.remove('hidden');
   startRepeatingAlarm();
-  setTimeout(() => el.mathAnswerInput.focus(), 100);
 }
 
 // ============================================================
@@ -448,7 +449,7 @@ function initCities() {
 
   el.citySelect.addEventListener('change', (e) => {
     state.city = e.target.value;
-    localStorage.setItem(STORAGE_KEYS.city, state.city);
+    store.setItem(STORAGE_KEYS.city, state.city);
     renderAll();
     showToast(`${state.city} vaqtlari qo'llandi`);
   });
@@ -494,18 +495,6 @@ function initAlarmControls() {
     triggerSuhoorAlarmModal();
   });
 
-  el.mathForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const val = Number(el.mathAnswerInput.value.trim());
-    if (val === state.mathAnswer) {
-      stopRepeatingAlarm();
-      el.alarmModal.classList.add('hidden');
-      showToast("Budilnik o'chirildi. Saharlik muborak!");
-    } else {
-      el.mathError.classList.remove('hidden');
-      el.mathAnswerInput.select();
-    }
-  });
 }
 
 // ============================================================
@@ -580,21 +569,6 @@ function updateTopRamadanBanner(now, entry) {
   }
 }
 
-function updateWidgetPreview(now, entry, target, countdownStr) {
-  if (!el.widgetCity) return;
-  el.widgetCity.textContent = `📍 ${state.city}`;
-  el.widgetDay.textContent = entry.day ? `Ramazon ${entry.day}-kun` : 'Ramazon 2027';
-  el.widgetSuhoor.textContent = entry.suhoor;
-  el.widgetIftar.textContent = entry.iftar;
-  el.widgetCountdown.textContent = countdownStr || '00:00:00';
-  el.widgetTargetLabel.textContent = target ? `${target.type}gacha qoldi:` : 'Ramazon yakunlandi';
-
-  const prayers = getPrayerTimesForEntry(entry);
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const nextP = prayers.find((p) => parseMinutes(p.time) > nowMinutes) || prayers[0];
-  el.widgetNextPrayer.textContent = `${nextP.name} ${nextP.time}`;
-}
-
 function updateClockAndCountdown() {
   const now = getEffectiveNow();
   const hhmmss = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
@@ -634,19 +608,17 @@ function updateClockAndCountdown() {
     const hrs = Math.floor(diffSec / 3600);
     const mins = Math.floor((diffSec % 3600) / 60);
     const secs = diffSec % 60;
-    const countdownStr = `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+    const countdownStr = `${hrs >= 24 ? `${Math.floor(hrs / 24)} kun ` : ''}${pad(hrs % 24)}:${pad(mins)}:${pad(secs)}`;
 
     el.countdownLabel.textContent = `${target.type}gacha qoldi:`;
     el.countdownTimer.textContent = countdownStr;
     el.countdownTargetInfo.textContent = `${formatShortDate(target.entry.date)} (${target.entry.weekday}) • ${target.type}: ${target.type === 'Saharlik' ? target.entry.suhoor : target.entry.iftar}`;
     el.nightCountdownInfo.textContent = `${target.type}gacha: ${countdownStr}`;
-    updateWidgetPreview(now, entry, target, countdownStr);
   } else {
     el.countdownLabel.textContent = 'Ramazon 1448 yakunlandi';
     el.countdownTimer.textContent = '00:00:00';
     el.countdownTargetInfo.textContent = 'Hayit bayramingiz muborak bo‘lsin!';
     el.nightCountdownInfo.textContent = 'Ramazon yakunlandi';
-    updateWidgetPreview(now, entry, null, '00:00:00');
   }
 
   checkScheduledAlarms(now, hhmm, alarmTime, entry);
@@ -886,7 +858,7 @@ function detectGpsLocation(isAuto = false) {
       state.gpsCoords = { lat: latitude, lon: longitude };
       const nearest = findNearestCity(latitude, longitude);
       state.city = nearest.name;
-      localStorage.setItem(STORAGE_KEYS.city, state.city);
+      store.setItem(STORAGE_KEYS.city, state.city);
       if (el.citySelect) el.citySelect.value = state.city;
 
       setGpsStatus(
@@ -898,6 +870,11 @@ function detectGpsLocation(isAuto = false) {
     },
     (err) => {
       state.gpsCoords = null;
+      if (err && err.code === 1) {
+        state.city = 'Toshkent';
+        if (el.citySelect) el.citySelect.value = state.city;
+        renderAll();
+      }
       let reason = "signal topilmadi";
       if (err && err.code === 1) reason = "ruxsat berilmadi";
       setGpsStatus(`GPS: Yo'q (${reason})`, 'gps-no');
@@ -1142,7 +1119,7 @@ function initTasbih() {
 // 15. SHARE & COPY DUAS
 // ============================================================
 async function shareTodayTimes() {
-  const now = new Date();
+  const now = getEffectiveNow();
   const { entry } = getActiveDisplayEntry(now);
   const dayText = entry.day ? `Ramazon ${entry.day}-kun` : 'Ramazon 2027 tayyorgarlik';
   const text = [
@@ -1352,50 +1329,47 @@ function initMealsPlanner() {
 const BOT_USERNAME = 'ramazon_2027_bot';
 
 function renderProfileView() {
-  if (!el.loggedOutView || !el.loggedInView) return;
-  if (state.tgProfile && state.tgProfile.name) {
-    el.loggedOutView.classList.add('hidden');
-    el.loggedInView.classList.remove('hidden');
-    el.profileStatusBadge.textContent = 'Tasdiqlangan ✅';
-    el.profileStatusBadge.classList.add('badge-gold');
-    el.profileName.textContent = state.tgProfile.name;
-    el.profileUsername.textContent = state.tgProfile.username
-      ? `@${state.tgProfile.username}`
-      : state.tgProfile.phone || 'Telegram foydalanuvchisi';
-  } else {
-    el.loggedOutView.classList.remove('hidden');
-    el.loggedInView.classList.add('hidden');
-    el.profileStatusBadge.textContent = 'Mehmon';
-    el.profileStatusBadge.classList.remove('badge-gold');
-  }
+  const p = state.tgProfile;
+  const ok = Boolean(p && p.name);
+  el.loggedOutView.classList.toggle('hidden', ok);
+  el.loggedInView.classList.toggle('hidden', !ok);
+  el.profileStatusBadge.textContent = ok ? 'Tasdiqlangan' : 'Mehmon';
+  document.getElementById('adminCard').classList.toggle('hidden', !isAdmin());
+  if (!ok) return;
+  el.profileName.textContent = p.name;
+  el.profileUsername.textContent = [p.username && `@${p.username}`, p.id && `ID ${p.id}`, p.lang].filter(Boolean).join(', ');
+  const img = document.getElementById('profilePhoto');
+  img.classList.toggle('hidden', !p.photo_url);
+  if (p.photo_url) img.src = p.photo_url;
+  document.getElementById('ageInput').value = p.age || '';
+}
+
+function saveProfile(p) {
+  state.tgProfile = p;
+  store.setItem(STORAGE_KEYS.tgProfile, JSON.stringify(p));
 }
 
 function checkUrlTelegramLogin() {
+  const old = state.tgProfile || {};
   try {
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get('tg_login');
-    if (!token) return;
-    const decoded = JSON.parse(decodeURIComponent(escape(atob(token))));
-    if (decoded && decoded.name) {
-      state.tgProfile = decoded;
-      localStorage.setItem(STORAGE_KEYS.tgProfile, JSON.stringify(decoded));
-      window.history.replaceState({}, document.title, window.location.pathname);
-      showToast(`Xush kelibsiz, ${decoded.name}!`);
+    const token = new URLSearchParams(window.location.search).get('tg_login');
+    if (token) {
+      const p = JSON.parse(decodeURIComponent(escape(atob(token))));
+      if (p && p.name) saveProfile({ ...p, age: p.age || (p.id === old.id ? old.age : '') });
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+    }
+    // Telegram Mini App: photo_url va language_code shu yerda keladi
+    const init = new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData');
+    const u = init && JSON.parse(new URLSearchParams(init).get('user'));
+    if (u) {
+      saveProfile({
+        ...(state.tgProfile || {}), id: String(u.id), first_name: u.first_name, last_name: u.last_name || '',
+        name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '',
+        photo_url: u.photo_url || '', language_code: u.language_code || ''
+      });
     }
   } catch {
-    // ignore malformed token
-  }
-}
-
-function triggerPwaInstall() {
-  if (state.deferredInstallPrompt) {
-    state.deferredInstallPrompt.prompt();
-    state.deferredInstallPrompt.userChoice.then(() => {
-      state.deferredInstallPrompt = null;
-      if (el.installBanner) el.installBanner.classList.add('hidden');
-    });
-  } else {
-    showToast("Brauzer menyusidan 'Asosiy ekranga qo'shish' (Install App) ni tanlang");
+    // noto'g'ri token
   }
 }
 
@@ -1414,16 +1388,6 @@ function syncTestModeUI() {
 function initSettingsAndLogin() {
   checkUrlTelegramLogin();
   renderProfileView();
-
-  document.body.classList.toggle('large-font', Boolean(state.settings.largeFont));
-  if (el.largeFontToggle) {
-    el.largeFontToggle.checked = Boolean(state.settings.largeFont);
-    el.largeFontToggle.addEventListener('change', (e) => {
-      state.settings.largeFont = e.target.checked;
-      document.body.classList.toggle('large-font', state.settings.largeFont);
-      saveJSON(STORAGE_KEYS.settings, state.settings);
-    });
-  }
 
   if (el.soundEnabledToggle) {
     el.soundEnabledToggle.checked = state.settings.soundEnabled !== false;
@@ -1444,6 +1408,7 @@ function initSettingsAndLogin() {
   syncTestModeUI();
   if (el.testFeb8Btn) {
     el.testFeb8Btn.addEventListener('click', () => {
+      if (!isAdmin()) return;
       state.settings.testFeb8 = !state.settings.testFeb8;
       saveJSON(STORAGE_KEYS.settings, state.settings);
       syncTestModeUI();
@@ -1459,46 +1424,26 @@ function initSettingsAndLogin() {
     });
   }
 
-  if (el.tgLoginBtn) {
-    el.tgLoginBtn.addEventListener('click', () => {
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      state.pendingLoginCode = code;
-      if (el.tgCodeBox) el.tgCodeBox.classList.remove('hidden');
-      window.open(`https://t.me/${BOT_USERNAME}?start=login_${code}`, '_blank');
-    });
-  }
-
-  if (el.tgVerifyCodeBtn) {
-    el.tgVerifyCodeBtn.addEventListener('click', () => {
-      const entered = (el.tgManualCodeInput.value || '').trim();
-      if (state.pendingLoginCode && entered === state.pendingLoginCode) {
-        state.tgProfile = { name: 'Telegram foydalanuvchisi', username: '' };
-        localStorage.setItem(STORAGE_KEYS.tgProfile, JSON.stringify(state.tgProfile));
-        renderProfileView();
-        showToast('Telegram orqali kirildi!');
-      } else {
-        showToast("Kod mos kelmadi. Botdagi havola orqali kiring.");
-      }
-    });
-  }
+  el.tgLoginBtn.addEventListener('click', () => {
+    window.open(`https://t.me/${BOT_USERNAME}?start=login_web`, '_blank');
+  });
+  document.getElementById('ageSave').onclick = () => {
+    const age = Number(document.getElementById('ageInput').value);
+    if (age < 5 || age > 110) return showToast("Yoshni 5–110 oralig'ida kiriting");
+    saveProfile({ ...state.tgProfile, age });
+    showToast('Yosh saqlandi');
+  };
 
   if (el.tgLogoutBtn) {
     el.tgLogoutBtn.addEventListener('click', () => {
       state.tgProfile = null;
-      localStorage.removeItem(STORAGE_KEYS.tgProfile);
+      store.removeItem(STORAGE_KEYS.tgProfile);
       renderProfileView();
+      renderAll();
       showToast('Profildan chiqildi');
     });
   }
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    state.deferredInstallPrompt = e;
-    if (el.installBanner) el.installBanner.classList.remove('hidden');
-  });
-
-  if (el.installAppBtn) el.installAppBtn.addEventListener('click', triggerPwaInstall);
-  if (el.installAppSettingsBtn) el.installAppSettingsBtn.addEventListener('click', triggerPwaInstall);
 }
 
 // ============================================================
@@ -1513,27 +1458,21 @@ function renderAll() {
 }
 
 function init() {
-  initCities();
-  initAlarmControls();
-  initNavigation();
-  initTasbih();
-  initDuasCopy();
-  initQiblaControls();
-  initMealsPlanner();
-  initSettingsAndLogin();
+  // Har bir bo'lim alohida: bittasidagi xato taymerni to'xtatmaydi
+  const safe = (fn) => { try { fn(); } catch (e) { console.error(e); } };
+  safe(initCities);
+  safe(updateClockAndCountdown);
+  setInterval(updateClockAndCountdown, 1000);
+  [initAlarmControls, initNavigation, initTasbih, initDuasCopy, initSettingsAndLogin, initQiblaControls,
+    initMealsPlanner, renderAll, initExtras].forEach(safe);
 
   el.shareBtn.addEventListener('click', shareTodayTimes);
   el.shareHeroBtn.addEventListener('click', shareTodayTimes);
   el.nightModeBtn.addEventListener('click', enterNightMode);
   el.exitNightModeBtn.addEventListener('click', exitNightMode);
   el.compassPermBtn.addEventListener('click', () => enableCompass(false));
-  if (el.gpsDetectBtn) {
-    el.gpsDetectBtn.addEventListener('click', () => detectGpsLocation(false));
-  }
-
-  renderAll();
-  detectGpsLocation(true);
-  setInterval(updateClockAndCountdown, 1000);
+  el.gpsDetectBtn.addEventListener('click', () => detectGpsLocation(false));
+  safe(() => detectGpsLocation(true));
 
   if ('serviceWorker' in navigator) {
     let refreshing = false;
@@ -1549,5 +1488,6 @@ function init() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', init);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
 
