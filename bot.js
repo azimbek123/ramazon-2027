@@ -312,11 +312,12 @@ function getNextTargetText(nowInfo, cityName) {
 // 5. TELEGRAM API HELPERS
 // ============================================================
 function localize(body) {
-  const lang = db.users[String(body.chat_id)]?.lang;
+  const u = db.users[String(body.chat_id)];
+  const lang = u?.langChosen ? u.lang : 'uz';
   const adminView = /"callback_data":"admin:/.test(JSON.stringify(body.reply_markup || ''));
   if (!lang || lang === 'uz' || body.raw || adminView) return body;
   const out = { ...body };
-  if (out.text) out.text = I18N.t(out.text, lang);
+  if (out.text && (lang === 'kr' || lang === 'ar')) out.text = I18N.t(out.text, lang);
   if (out.reply_markup) {
     out.reply_markup = JSON.parse(JSON.stringify(out.reply_markup), (k, v) => (k === 'text' ? I18N.t(v, lang) : v));
   }
@@ -1009,7 +1010,7 @@ async function handleMessage(msg) {
 
   let text = (msg.text || '').trim();
   // Tarjima qilingan menyu tugmasini asl matnga qaytarish
-  const original = MAIN_KEYBOARD.keyboard.flat().find((b) => I18N.t(b.text, user.lang) === text);
+  const original = MAIN_KEYBOARD.keyboard.flat().find((b) => I18N.t(b.text, user.langChosen ? user.lang : 'uz') === text);
   if (original) text = original.text;
 
   if (user.awaitAge && /^\d{1,3}$/.test(text) && +text >= 5 && +text <= 110) {
@@ -1126,22 +1127,18 @@ async function handleMessage(msg) {
     return;
   }
 
-  if (text.startsWith('/start login_')) {
-    user.registered = true;
-    saveDb();
-    const webUrl = `${SITE}?tg_login=${encodeURIComponent(buildWebLoginToken(user))}`;
+  if (text === '/kod' || text === '/id' || text.startsWith('/start login_')) {
     await tg('sendMessage', {
       chat_id: chatId,
-      text: `🔐 <b>Saytga kirish tasdiqlandi!</b>\n\n👤 Profil: <b>${user.name || 'Foydalanuvchi'}</b>\n\nSaytga avtomatik kirish uchun pastdagi tugmani bosing:`,
+      raw: true,
       parse_mode: 'HTML',
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '📱 Mini App orqali kirish', web_app: { url: webUrl } }],
-          [{ text: '🌐 Saytga kirish (Avto-Login)', url: webUrl }]
-        ]
-      }
+      text: `🆔 Telegram ID (bossangiz nusxalanadi):\n\n<code>${chatId}</code>\n\nSaytda shu ID ni kiriting va "Kod yuborish" ni bosing. Kod shu yerga keladi.`
     });
-    await askAge(user);
+    if (text.startsWith('/start')) {
+      user.registered = true;
+      saveDb();
+      await askAge(user);
+    }
     return;
   }
 
@@ -1292,6 +1289,7 @@ async function handleCallback(cb) {
 
   if (data.startsWith('lang:')) {
     user.lang = data.slice(5);
+    user.langChosen = true;
     saveDb();
     await tg('answerCallbackQuery', { callback_query_id: cb.id });
     await tg('sendMessage', { chat_id: chatId, text: '✅ Til', reply_markup: MAIN_KEYBOARD });
@@ -1717,6 +1715,7 @@ async function syncBotMetadata() {
     { command: 'duas', description: "Og'iz yopish va ochish duolari" },
     { command: 'qibla', description: "Qibla yo'nalishi" },
     { command: 'city', description: 'Shahar tanlash' },
+    { command: 'kod', description: 'Saytga kirish uchun ID' },
     { command: 'lang', description: 'Til / Язык / Language' }
   ];
 

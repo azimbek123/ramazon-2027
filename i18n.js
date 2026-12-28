@@ -60,6 +60,7 @@ Qayta boshlash|Сброс|Reset
 Retseptlar|Рецепты|Recipes
 Masalliqlar|Ингредиенты|Ingredients
 daqiqa|мин|min
+hafta|неделя|week
 Profil|Профиль|Profile
 Telegram orqali kirish|Войти через Telegram|Log in with Telegram
 Yoshingiz|Ваш возраст|Your age

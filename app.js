@@ -722,56 +722,50 @@ function renderGoals() {
   el.goalsProgressBar.style.width = `${pct}%`;
 }
 
-function populateScheduleTable(tbodyEl, summaryBadgeEl) {
-  if (!tbodyEl || !summaryBadgeEl) return;
+function populateScheduleTable(box, summaryBadgeEl) {
+  if (!box || !summaryBadgeEl) return;
   const todayStr = toLocalDateStr(getEffectiveNow());
-  tbodyEl.innerHTML = '';
+  box.innerHTML = '';
+
+  // Har bir hafta Juma kuni bilan tugaydi
+  const weeks = [[]];
+  RAMADAN_SCHEDULE.forEach((raw, i) => {
+    weeks[weeks.length - 1].push(getAdjustedEntry(raw));
+    if (raw.weekday === 'Juma' && i < RAMADAN_SCHEDULE.length - 1) weeks.push([]);
+  });
 
   let fastedTotal = 0;
-  RAMADAN_SCHEDULE.forEach((raw) => {
-    const entry = getAdjustedEntry(raw);
-    const isFriday = entry.weekday === 'Juma';
-    const isToday = entry.date === todayStr;
-
-    const tr = document.createElement('tr');
-    if (isFriday) tr.classList.add('friday-row');
-    if (isToday) tr.classList.add('today-row');
-
-    let statusCellHtml = '<span class="prep-label">Tayyorgarlik</span>';
-    if (entry.day !== null) {
-      const isFuture = entry.date > todayStr;
-      if (isFuture) {
-        statusCellHtml = '<span class="prep-label future-locked">Kutilmoqda</span>';
-      } else {
-        const fasted = Boolean(state.fasting[entry.date]);
+  weeks.forEach((days, w) => {
+    const card = document.createElement('section');
+    card.className = 'week';
+    card.style.setProperty('--i', w);
+    const rows = days.map((d) => {
+      const friday = d.weekday === 'Juma';
+      let status = '<span class="prep-label">Tayyorgarlik</span>';
+      if (d.day !== null && d.date > todayStr) status = '<span class="prep-label">Kutilmoqda</span>';
+      else if (d.day !== null) {
+        const fasted = Boolean(state.fasting[d.date]);
         if (fasted) fastedTotal += 1;
-        statusCellHtml = `
-          <button type="button" class="fast-toggle-btn ${fasted ? 'fasted' : ''}" data-date="${entry.date}">
-            ${fasted ? 'Tutdim ✓' : "Qazo / Yo'q"}
-          </button>
-        `;
+        status = `<button type="button" class="fast-toggle-btn ${fasted ? 'fasted' : ''}" data-date="${d.date}">${fasted ? 'Tutdim ✓' : "Qazo / Yo'q"}</button>`;
       }
-    }
+      return `<li class="${friday ? 'friday' : ''} ${d.date === todayStr ? 'today' : ''}">
+        <div><strong>${d.day !== null ? `${d.day}-kun` : '—'}</strong><small>${formatShortDate(d.date)} (${d.weekday})</small>${friday ? '<span class="juma">Juma</span>' : ''}</div>
+        <div><small>Sahar</small><strong>${d.suhoor}</strong></div>
+        <div><small>Iftor</small><strong>${d.iftar}</strong></div>
+        <div>${status}</div>
+      </li>`;
+    }).join('');
+    card.innerHTML = `<header><h3>${w + 1}-hafta</h3><span class="muted">${formatShortDate(days[0].date)} – ${formatShortDate(days[days.length - 1].date)}</span></header><ul>${rows}</ul>`;
+    box.appendChild(card);
+  });
 
-    tr.innerHTML = `
-      <td>${entry.day !== null ? `${entry.day}-kun` : '—'}</td>
-      <td>${formatShortDate(entry.date)} (${entry.weekday})</td>
-      <td>${entry.suhoor}</td>
-      <td>${entry.iftar}</td>
-      <td>${statusCellHtml}</td>
-    `;
-
-    const btn = tr.querySelector('.fast-toggle-btn');
-    if (btn) {
-      btn.addEventListener('click', () => {
-        const d = btn.dataset.date;
-        state.fasting[d] = !state.fasting[d];
-        saveJSON(STORAGE_KEYS.fasting, state.fasting);
-        renderScheduleTable();
-      });
-    }
-
-    tbodyEl.appendChild(tr);
+  box.querySelectorAll('.fast-toggle-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.fasting[btn.dataset.date] = !state.fasting[btn.dataset.date];
+      saveJSON(STORAGE_KEYS.fasting, state.fasting);
+      document.body.classList.add('still'); // belgilashda animatsiya qaytarilmaydi
+      renderScheduleTable();
+    });
   });
 
   summaryBadgeEl.textContent = `${fastedTotal} / 29 kun`;
@@ -1179,6 +1173,7 @@ function initNavigation() {
   navButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.dataset.tab;
+      document.body.classList.remove('still');
       navButtons.forEach((b) => b.classList.remove('active'));
       panels.forEach((p) => p.classList.remove('active'));
       btn.classList.add('active');
@@ -1331,6 +1326,9 @@ const BOT_USERNAME = 'ramazon_2027_bot';
 function renderProfileView() {
   const p = state.tgProfile;
   const ok = Boolean(p && p.name);
+  const open = document.getElementById('loginOpen');
+  open.textContent = ok ? p.name.split(' ')[0].slice(0, 10) : 'Kirish';
+  open.classList.toggle('notr', ok);
   el.loggedOutView.classList.toggle('hidden', ok);
   el.loggedInView.classList.toggle('hidden', !ok);
   el.profileStatusBadge.textContent = ok ? 'Tasdiqlangan' : 'Mehmon';
@@ -1385,6 +1383,74 @@ function syncTestModeUI() {
   }
 }
 
+const AUTH_URL = location.protocol === 'https:' && location.hostname !== 'localhost'
+  ? '/api/auth' : 'https://ramazon-2027.vercel.app/api/auth';
+
+function initLogin() {
+  const $ = (id) => document.getElementById(id);
+  const show = (on) => $('loginModal').classList.toggle('hidden', !on);
+  $('loginOpen').onclick = () => show(true);
+  $('loginClose').onclick = () => show(false);
+  $('loginModal').onclick = (e) => { if (e.target === $('loginModal')) show(false); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+  const [idIn, codeIn, btn, msg, step] = ['idInput', 'codeInput', 'codeBtn', 'loginMsg', 'codeStep'].map($);
+  el.tgLoginBtn.href = `https://t.me/${BOT_USERNAME}?start=login_web`;
+  const reset = () => { step.classList.add('hidden'); codeIn.value = ''; btn.textContent = 'Kod yuborish'; };
+  const say = (text, bad) => {
+    msg.textContent = text;
+    msg.className = bad ? 'bad' : '';
+    if (!bad) return;
+    $('loginBox').classList.remove('shake');
+    void $('loginBox').offsetWidth; // animatsiyani qayta boshlash
+    $('loginBox').classList.add('shake');
+  };
+  const submit = async () => {
+    const id = idIn.value.trim();
+    const verifying = !step.classList.contains('hidden');
+    const code = codeIn.value.trim();
+    if (!/^\d{5,15}$/.test(id)) return say("ID faqat raqamlardan iborat bo'ladi", true);
+    if (verifying && code.length !== 8) return say("8 ta raqamni to'liq kiriting", true);
+    btn.disabled = true;
+    btn.classList.add('loading');
+    try {
+      const r = await fetch(AUTH_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(verifying ? { id, code } : { id })
+      });
+      const data = await r.json();
+      if (!r.ok) return say(data.error, true);
+      if (!verifying) {
+        step.classList.remove('hidden');
+        btn.textContent = 'Kirish';
+        say('Kod botga yuborildi');
+        codeIn.focus();
+        return;
+      }
+      $('loginBox').classList.add('hidden');
+      $('loginDone').classList.remove('hidden');
+      setTimeout(() => {
+        $('loginDone').classList.add('hidden');
+        $('loginBox').classList.remove('hidden');
+        reset();
+        idIn.value = '';
+        say('');
+        saveProfile(data.user);
+        renderProfileView();
+        renderAll();
+      }, 1600);
+    } catch {
+      say("Serverga ulanib bo'lmadi. Internetni tekshiring.", true);
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('loading');
+    }
+  };
+  btn.onclick = submit;
+  idIn.oninput = () => { reset(); say(''); };
+  [idIn, codeIn].forEach((i) => { i.onkeydown = (e) => { if (e.key === 'Enter') submit(); }; });
+  codeIn.oninput = () => { codeIn.value = codeIn.value.replace(/\D/g, ''); if (codeIn.value.length === 8) submit(); };
+}
+
 function initSettingsAndLogin() {
   checkUrlTelegramLogin();
   renderProfileView();
@@ -1424,9 +1490,7 @@ function initSettingsAndLogin() {
     });
   }
 
-  el.tgLoginBtn.addEventListener('click', () => {
-    window.open(`https://t.me/${BOT_USERNAME}?start=login_web`, '_blank');
-  });
+  initLogin();
   document.getElementById('ageSave').onclick = () => {
     const age = Number(document.getElementById('ageInput').value);
     if (age < 5 || age > 110) return showToast("Yoshni 5–110 oralig'ida kiriting");

@@ -1,15 +1,15 @@
-const CACHE_NAME = 'ramazon-2027-v8';
+const CACHE_NAME = 'ramazon-2027-v13';
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=8',
-  './app.js?v=8',
-  './manifest.json?v=8',
+  './style.css?v=13',
+  './app.js?v=13',
+  './manifest.json?v=13',
   './logo.png',
   './logo.svg',
   './download.html',
-  './i18n.js?v=8',
-  './extra.js?v=8'
+  './i18n.js?v=13',
+  './extra.js?v=13'
 ];
 
 self.addEventListener('install', (event) => {

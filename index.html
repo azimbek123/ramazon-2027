@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="description" content="Ramazon 2027 (1448 hijriy) — O'zbekiston shaharlari uchun saharlik budilnigi, namoz vaqtlari, qibla kompasi, duolar, tasbeh va ro'za kundaligi." />
   <title>Ramazon 2027 • Saharlik va Namoz Taqvim</title>
-  <link rel="manifest" href="./manifest.json?v=8" />
+  <link rel="manifest" href="./manifest.json?v=13" />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <link rel="apple-touch-icon" href="./logo.png" />
-  <link rel="stylesheet" href="./style.css?v=8" />
+  <link rel="stylesheet" href="./style.css?v=13" />
 </head>
 <body>
   <!-- Ambient Islamic Night Sky Background -->
@@ -49,6 +49,7 @@
             <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
           </svg>
         </button>
+        <button id="loginOpen" type="button" class="btn btn-gold btn-sm login-open">Kirish</button>
       </div>
     </header>
 
@@ -197,20 +198,7 @@
             <span id="homeFastingSummaryBadge" class="badge badge-gold">0 / 29 kun</span>
           </div>
 
-          <div class="table-wrap">
-            <table class="schedule-table">
-              <thead>
-                <tr>
-                  <th>Kun</th>
-                  <th>Sana</th>
-                  <th>Sahar</th>
-                  <th>Iftor</th>
-                  <th>Holat</th>
-                </tr>
-              </thead>
-              <tbody id="homeScheduleTableBody"></tbody>
-            </table>
-          </div>
+          <div id="homeScheduleTableBody" class="weeks"></div>
         </article>
       </section>
 
@@ -249,20 +237,7 @@
             <span id="fastingSummaryBadge" class="badge badge-gold">0 / 29 kun</span>
           </div>
 
-          <div class="table-wrap">
-            <table class="schedule-table">
-              <thead>
-                <tr>
-                  <th>Kun</th>
-                  <th>Sana</th>
-                  <th>Sahar</th>
-                  <th>Iftor</th>
-                  <th>Holat</th>
-                </tr>
-              </thead>
-              <tbody id="scheduleTableBody"></tbody>
-            </table>
-          </div>
+          <div id="scheduleTableBody" class="weeks"></div>
         </article>
       </section>
 
@@ -489,31 +464,7 @@
       <!-- TAB 7: SOZLAMALAR (SETTINGS) -->
       <section id="tab-settings" class="tab-panel" aria-labelledby="nav-settings">
         <!-- Telegram Profile / Login Card -->
-        <article class="card">
-          <div class="card-header">
-            <div>
-              <h2>Shaxsiy kabinet (Telegram Login)</h2>
-              <p class="card-desc">Telegram bot orqali sinxronlash va shaxsiy profil</p>
-            </div>
-            <span id="profileStatusBadge" class="badge">Mehmon</span>
-          </div>
-
-          <div id="loggedOutView" class="settings-block">
-            <button id="tgLoginBtn" class="btn btn-gold btn-full" type="button">Telegram orqali kirish</button>
-          </div>
-
-          <div id="loggedInView" class="settings-block hidden">
-            <img id="profilePhoto" class="avatar hidden" alt="" />
-            <div class="row"><input id="ageInput" class="form-input" type="number" min="5" max="110" placeholder="Yoshingiz" /><button id="ageSave" type="button" class="btn btn-gold">Saqlash</button></div>
-            <div class="profile-info-box notr">
-              <div>
-                <strong id="profileName">Foydalanuvchi</strong>
-                <p id="profileUsername" class="muted">@username</p>
-              </div>
-              <button id="tgLogoutBtn" class="btn btn-outline" type="button">Chiqish</button>
-            </div>
-          </div>
-        </article>
+        
 
         <!-- Accessibility & Audio Settings -->
         <article class="card">
@@ -661,9 +612,51 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./i18n.js?v=8"></script>
-  <script src="./app.js?v=8"></script>
-  <script src="./extra.js?v=8"></script>
+    <div id="loginModal" class="login-modal hidden" role="dialog" aria-modal="true" aria-label="Kirish">
+    <div class="modal-card login-window">
+      <button id="loginClose" type="button" class="login-close" aria-label="Yopish">✕</button>
+      <article id="loginCard" class="card">
+          <div class="card-header">
+            <div>
+              <h2>Shaxsiy kabinet (Telegram Login)</h2>
+              <p class="card-desc">Telegram bot orqali sinxronlash va shaxsiy profil</p>
+            </div>
+            <span id="profileStatusBadge" class="badge">Mehmon</span>
+          </div>
+
+          <div id="loggedOutView" class="settings-block">
+            <div id="loginBox">
+              <a id="tgLoginBtn" class="btn btn-outline btn-full" target="_blank" rel="noopener">1. Botni ochib ID oling</a>
+              <label for="idInput">Telegram ID</label>
+              <input id="idInput" class="form-input" inputmode="numeric" autocomplete="off" placeholder="123456789" />
+              <div id="codeStep" class="hidden">
+                <label for="codeInput">Botga kelgan 8 xonali kod</label>
+                <input id="codeInput" class="form-input code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••••••" />
+              </div>
+              <p id="loginMsg" role="status"></p>
+              <button id="codeBtn" type="button" class="btn btn-gold btn-full">Kod yuborish</button>
+            </div>
+            <div id="loginDone" class="hidden"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-16"/></svg><p>Muvaffaqiyatli kirdingiz</p></div>
+          </div>
+
+          <div id="loggedInView" class="settings-block hidden">
+            <img id="profilePhoto" class="avatar hidden" alt="" />
+            <div class="row"><input id="ageInput" class="form-input" type="number" min="5" max="110" placeholder="Yoshingiz" /><button id="ageSave" type="button" class="btn btn-gold">Saqlash</button></div>
+            <div class="profile-info-box notr">
+              <div>
+                <strong id="profileName">Foydalanuvchi</strong>
+                <p id="profileUsername" class="muted">@username</p>
+              </div>
+              <button id="tgLogoutBtn" class="btn btn-outline" type="button">Chiqish</button>
+            </div>
+          </div>
+        </article>
+    </div>
+  </div>
+
+  <script src="./i18n.js?v=13"></script>
+  <script src="./app.js?v=13"></script>
+  <script src="./extra.js?v=13"></script>
 </body>
 </html>
 
